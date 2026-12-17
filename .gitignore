@@ -1,0 +1,18 @@
+# Generated outputs, uploads, run history, and local billing tracker
+out/
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local secrets & environment files
+.env
+.env.*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

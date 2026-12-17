@@ -1,0 +1,2884 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nano Banana 3 Studio</title>
+<style>
+  :root {
+    --bg: #0c0d10;
+    --panel: #14161c;
+    --panel-2: #1b1e26;
+    --border: #272b36;
+    --text: #eef1f6;
+    --muted: #929bb0;
+    --accent: #facc15;
+    --accent-hover: #fde047;
+    --accent-dim: rgba(250, 204, 21, 0.14);
+    --danger: #f87171;
+    --ok: #4ade80;
+    --radius: 10px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 13.5px;
+  }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Topbar */
+  header {
+    height: 52px; flex-shrink: 0;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; gap: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; letter-spacing: 0.2px; }
+  .brand-badge {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(135deg, #facc15, #f59e0b);
+    color: #111; display: grid; place-items: center; font-weight: 900; font-size: 14px;
+  }
+  .mode-tabs { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: 9px; border: 1px solid var(--border); }
+  .mode-tab {
+    border: none; background: transparent; color: var(--muted);
+    padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12.5px;
+    transition: all .15s;
+  }
+  .mode-tab:hover { color: var(--text); background: var(--panel-2); }
+  .mode-tab.active { background: var(--accent); color: #111; }
+  .status-pill {
+    display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted);
+    background: var(--panel-2); padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border);
+  }
+  .credits-pill {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600;
+    color: var(--text); background: var(--panel-2); padding: 5px 11px; border-radius: 999px;
+    border: 1px solid var(--border); cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .credits-pill:hover { border-color: var(--accent); background: var(--accent-dim); }
+  .credits-pill .val { color: var(--accent); font-family: var(--mono); }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, .68); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; z-index: 50; padding: 18px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 680px; max-height: 88vh; overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.6);
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; }
+  .modal-head h3 { margin: 0; font-size: 16px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 640px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  .kpi-card {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  }
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
+  .kpi-val { font-size: 17px; font-weight: 700; font-family: var(--mono); margin-top: 4px; color: var(--text); }
+  .kpi-val.accent { color: var(--accent); }
+  .billing-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .billing-table th, .billing-table td {
+    text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border);
+  }
+  .billing-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  .billing-table td.num { font-family: var(--mono); text-align: right; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+  .dot.ok { background: var(--ok); }
+
+  /* Main 3-column studio layout */
+  .workspace {
+    flex: 1; display: grid; grid-template-columns: 360px 1fr 270px;
+    min-height: 0; overflow: hidden;
+  }
+  @media (max-width: 1180px) {
+    .workspace { grid-template-columns: 320px 1fr; }
+    .history-pane { display: none; }
+  }
+
+  /* Left Controls */
+  .controls-pane {
+    background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .controls-scroll {
+    flex: 1; overflow-y: auto; padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 13px;
+  }
+  .controls-footer {
+    padding: 12px 16px; border-top: 1px solid var(--border); background: var(--panel);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 11.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; display: flex; justify-content: space-between; align-items: center; }
+  textarea, input[type="text"], input[type="number"], input[type="password"], select {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    font-family: inherit; font-size: 13px; outline: none;
+  }
+  textarea:focus, input:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 82px; line-height: 1.4; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .check-row {
+    display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;
+    font-size: 12.5px; color: var(--text);
+  }
+  .check-row input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+
+  /* Upload dropzone */
+  .dropzone {
+    border: 1.5px dashed var(--border); border-radius: var(--radius);
+    background: var(--bg); padding: 12px; text-align: center; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: var(--accent-dim); }
+  .dropzone-hint { color: var(--muted); font-size: 12px; }
+  .thumb-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .thumb-card {
+    position: relative; width: 66px; height: 66px; border-radius: 7px;
+    overflow: hidden; border: 1px solid var(--border); background: #000;
+  }
+  .thumb-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb-badge {
+    position: absolute; bottom: 2px; left: 2px; font-size: 9px; font-weight: 700;
+    background: rgba(0,0,0,.78); color: var(--accent); padding: 1px 4px; border-radius: 4px;
+  }
+  .thumb-del {
+    position: absolute; top: 2px; right: 2px; width: 18px; height: 18px;
+    border: none; border-radius: 50%; background: rgba(0,0,0,.78); color: #fff;
+    cursor: pointer; font-size: 11px; line-height: 18px; padding: 0;
+  }
+  .thumb-del:hover { background: var(--danger); }
+
+  details.advanced {
+    border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-2);
+    padding: 8px 10px;
+  }
+  details.advanced summary {
+    cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); list-style: none;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  details.advanced[open] summary { margin-bottom: 10px; color: var(--text); }
+  .adv-body { display: flex; flex-direction: column; gap: 10px; }
+
+  .cli-box {
+    background: #090a0d; border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-family: var(--mono); font-size: 11px; color: #cbd5e1;
+    word-break: break-all; max-height: 70px; overflow-y: auto;
+  }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 7px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12.5px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: all .15s; text-decoration: none;
+  }
+  .btn:hover { border-color: #444b5d; background: #232733; }
+  .btn.primary {
+    background: var(--accent); color: #111; border-color: var(--accent);
+    padding: 10px 14px; font-size: 13.5px; width: 100%;
+  }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn.primary:disabled { opacity: .55; cursor: not-allowed; }
+  .btn.sm { padding: 4px 9px; font-size: 11.5px; }
+  .btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .btn.danger { color: var(--danger); }
+
+  /* Center Stage */
+  .stage-pane {
+    display: flex; flex-direction: column; min-height: 0; background: var(--bg);
+  }
+  .stage-toolbar {
+    min-height: 46px; padding: 6px 14px; border-bottom: 1px solid var(--border);
+    background: var(--panel); display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap;
+  }
+  .toolbar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .stage-body {
+    flex: 1; min-height: 0; overflow: auto; padding: 18px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    position: relative;
+  }
+
+  .checkerboard {
+    background-image:
+      linear-gradient(45deg, #1f232c 25%, transparent 25%),
+      linear-gradient(-45deg, #1f232c 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #1f232c 75%),
+      linear-gradient(-45deg, transparent 75%, #1f232c 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    background-color: #14171e;
+  }
+
+  .empty-state {
+    text-align: center; max-width: 440px; color: var(--muted);
+    border: 1px dashed var(--border); border-radius: 14px; padding: 32px 24px;
+    background: rgba(20, 22, 28, .65);
+  }
+  .empty-state h2 { margin: 0 0 8px; color: var(--text); font-size: 17px; }
+  .empty-state p { margin: 0; line-height: 1.5; font-size: 13px; }
+
+  /* Single & Side-by-side views */
+  .zoom-viewport {
+    position: relative; width: 100%; flex: 1; min-height: 260px;
+    max-height: calc(100vh - 235px); overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 10px;
+  }
+  .zoom-viewport.can-pan { cursor: grab; }
+  .zoom-viewport.panning { cursor: grabbing; }
+  .zoom-inner {
+    transform-origin: center center; will-change: transform;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .zoom-readout {
+    min-width: 48px; text-align: center; font-family: var(--mono); font-size: 11.5px;
+    color: var(--text); user-select: none;
+  }
+
+  /* Heatmap view */
+  .heatmap-controls {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+    background: var(--panel); border: 1px solid var(--border); padding: 7px 12px;
+    border-radius: 10px; font-size: 12px; width: 100%; max-width: 980px;
+  }
+  .heatmap-controls label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+  .heatmap-controls select { width: auto; padding: 4px 7px; font-size: 12px; }
+  .heatmap-controls input[type="range"] { width: 78px; accent-color: var(--accent); }
+  .heatmap-canvas {
+    display: block; max-width: 100%; max-height: calc(100vh - 305px);
+    border-radius: 8px; border: 1px solid var(--border); image-rendering: pixelated;
+  }
+  .heatmap-stats {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: space-between;
+    width: 100%; max-width: 980px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 9px; padding: 8px 12px; font-size: 12px; color: var(--muted);
+  }
+  .heatmap-legend {
+    display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px;
+  }
+  .heatmap-bar {
+    width: 110px; height: 10px; border-radius: 999px; border: 1px solid var(--border);
+    background: linear-gradient(90deg, #0b0d1f 0%, #3b0f70 22%, #8c2981 42%, #de4968 62%, #fe9f6d 82%, #fcfdbf 100%);
+  }
+
+  .media-frame {
+    max-width: 100%; max-height: calc(100vh - 220px); border-radius: 10px;
+    border: 1px solid var(--border); overflow: hidden; display: inline-flex;
+    align-items: center; justify-content: center; position: relative;
+  }
+  .media-frame img, .media-frame object {
+    max-width: 100%; max-height: calc(100vh - 225px); display: block; object-fit: contain;
+  }
+  .side-by-side {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; max-width: 1200px;
+  }
+  .sbs-col {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: center;
+  }
+  .sbs-col .cap { font-size: 11.5px; color: var(--muted); font-weight: 600; align-self: flex-start; }
+  .sbs-col img { max-width: 100%; max-height: calc(100vh - 270px); object-fit: contain; border-radius: 6px; }
+
+  /* Before / After Comparison Slider */
+  .compare-wrap {
+    position: relative; display: inline-block; max-width: 100%; max-height: calc(100vh - 225px);
+    border-radius: 10px; overflow: hidden; border: 1px solid var(--border); user-select: none;
+  }
+  .compare-wrap img.base-img {
+    display: block; max-width: 100%; max-height: calc(100vh - 230px); object-fit: contain;
+  }
+  .compare-after {
+    position: absolute; inset: 0; overflow: hidden;
+  }
+  .compare-after img {
+    width: 100%; height: 100%; object-fit: contain; display: block;
+  }
+  .compare-divider {
+    position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent);
+    box-shadow: 0 0 10px rgba(0,0,0,.8); pointer-events: none;
+  }
+  .compare-handle {
+    position: absolute; top: 50%; transform: translate(-50%, -50%);
+    width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #111;
+    display: grid; place-items: center; font-weight: 900; font-size: 13px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.6); pointer-events: none;
+  }
+  .compare-range {
+    position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+    opacity: 0; cursor: ew-resize;
+  }
+  .compare-tag {
+    position: absolute; top: 10px; padding: 3px 8px; border-radius: 6px;
+    background: rgba(0,0,0,.72); color: #fff; font-size: 11px; font-weight: 600; pointer-events: none;
+  }
+  .compare-tag.left { left: 10px; }
+  .compare-tag.right { right: 10px; color: var(--accent); }
+
+  /* Interactive Object Detection & Soft-Mask Selector (RGBA-native) */
+async function detectObjectsOnBase() {
+  if (!state.inputs.length) {
+    alert("Bitte lade zuerst ein Basisbild für den Edit-Modus.");
+    return;
+  }
+  const base = state.inputs[0];
+  const overlay = $("loadingOverlay");
+  const timerEl = $("loadingTimer");
+  $("loadingTitle").textContent = "Erkenne Objekte im Bild (Gemini Vision)…";
+  overlay.classList.add("show");
+  const t0 = performance.now();
+  const timer = setInterval(() => {
+    timerEl.textContent = `${((performance.now() - t0) / 1000).toFixed(1)} s`;
+  }, 100);
+
+  try {
+    const res = await fetch("/api/detect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        image: base.existing_url ? { name: base.name, existing_url: base.existing_url } : { name: base.name, data_url: base.data_url },
+        api_key: $("apiKeyInput").value.trim() || null,
+      }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      showError(data.error || "Objekterkennung fehlgeschlagen");
+      return;
+    }
+    state.detectedBoxes = data.boxes || [];
+    state.selectedBoxIds.clear();
+    state.mask = null;
+    state.viewMode = "objects";
+    updateMaskStatus();
+    renderStage();
+    await loadBilling();
+  } catch (err) {
+    showError(String(err));
+  } finally {
+    clearInterval(timer);
+    overlay.classList.remove("show");
+  }
+}
+
+function renderObjectSelector(container) {
+  if (!state.inputs.length) {
+    container.innerHTML = `<div class="empty-state"><h2>Kein Basisbild</h2><p>Lade zuerst links ein Basisbild hoch, um Objekte zu erkennen oder einzurahmen.</p></div>`;
+    return;
+  }
+  const cbClass = state.checkerboard ? "checkerboard" : "";
+  const selectedCount = getSelectedSoftBoxes().length;
+
+  container.innerHTML = `
+    <div class="obj-editor">
+      <div class="mask-controls">
+        <button class="btn sm active" id="objDetectAgainBtn">🎯 Objekte automatisch erkennen</button>
+        <button class="btn sm" id="objClearSelBtn" ${selectedCount ? "" : "disabled"}>Auswahl aufheben (${selectedCount})</button>
+        <span style="font-size:12px;color:var(--ok);">✨ Soft-Mask (RGBA-nativ – kein weißer Rand)</span>
+      </div>
+      <div class="obj-stage ${cbClass}" id="objStage">
+        <img src="${state.inputs[0].preview_url}" id="objBaseImg" alt="Basisbild" />
+      </div>
+      <div class="obj-chips" id="objChips"></div>
+      <div style="font-size:12px;color:var(--muted);">Klicke erkannte Rahmen an (Mehrfachauswahl möglich) oder <strong>ziehe mit der Maus einen eigenen Rahmen</strong> direkt auf dem Bild.</div>
+    </div>
+  `;
+
+  const stage = $("objStage");
+  const chips = $("objChips");
+
+  const renderBoxes = () => {
+    stage.querySelectorAll(".obj-box").forEach(n => n.remove());
+    chips.innerHTML = "";
+    state.detectedBoxes.forEach((b) => {
+      const [ymin, xmin, ymax, xmax] = b.box_2d;
+      const isSel = state.selectedBoxIds.has(b.id);
+
+      const boxEl = document.createElement("div");
+      boxEl.className = "obj-box" + (isSel ? " selected" : "");
+      boxEl.style.top = `${ymin / 10}%`;
+      boxEl.style.left = `${xmin / 10}%`;
+      boxEl.style.height = `${(ymax - ymin) / 10}%`;
+      boxEl.style.width = `${(xmax - xmin) / 10}%`;
+      boxEl.innerHTML = `<span class="obj-box-label">${isSel ? "✓ " : ""}${escapeHtml(b.label)}</span>`;
+      boxEl.addEventListener("pointerdown", (e) => e.stopPropagation());
+      boxEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleBoxSelection(b.id);
+        renderBoxes();
+      });
+      stage.appendChild(boxEl);
+
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "obj-chip" + (isSel ? " selected" : "");
+      chip.textContent = (isSel ? "✓ " : "") + b.label;
+      chip.addEventListener("click", () => {
+        toggleBoxSelection(b.id);
+        renderBoxes();
+      });
+      chips.appendChild(chip);
+    });
+
+    const cnt = getSelectedSoftBoxes().length;
+    const clr = $("objClearSelBtn");
+    if (clr) {
+      clr.textContent = `Auswahl aufheben (${cnt})`;
+      clr.disabled = cnt === 0;
+    }
+    updateMaskStatus();
+    updateCliPreview();
+  };
+
+  const toggleBoxSelection = (id) => {
+    if (state.selectedBoxIds.has(id)) {
+      state.selectedBoxIds.delete(id);
+    } else {
+      state.selectedBoxIds.add(id);
+      state.mask = null; // prefer RGBA-native Soft-Mask over hard PNG mask
+    }
+  };
+
+  // Manual box drawing directly on the stage
+  let drawing = false, startX = 0, startY = 0, previewEl = null;
+  stage.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    const rect = stage.getBoundingClientRect();
+    drawing = true;
+    startX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    startY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    previewEl = document.createElement("div");
+    previewEl.className = "obj-draw-preview";
+    stage.appendChild(previewEl);
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!drawing || !previewEl) return;
+    const rect = stage.getBoundingClientRect();
+    const curX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    const curY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    const x0 = Math.min(startX, curX), y0 = Math.min(startY, curY);
+    previewEl.style.left = `${x0}px`;
+    previewEl.style.top = `${y0}px`;
+    previewEl.style.width = `${Math.abs(curX - startX)}px`;
+    previewEl.style.height = `${Math.abs(curY - startY)}px`;
+  });
+  stage.addEventListener("pointerup", (e) => {
+    if (!drawing) return;
+    drawing = false;
+    const rect = stage.getBoundingClientRect();
+    const curX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    const curY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    if (previewEl) { previewEl.remove(); previewEl = null; }
+    if (Math.abs(curX - startX) < 10 || Math.abs(curY - startY) < 10) return;
+    const xmin = Math.round((Math.min(startX, curX) / rect.width) * 1000);
+    const xmax = Math.round((Math.max(startX, curX) / rect.width) * 1000);
+    const ymin = Math.round((Math.min(startY, curY) / rect.height) * 1000);
+    const ymax = Math.round((Math.max(startY, curY) / rect.height) * 1000);
+    const customId = `custom_${Date.now()}`;
+    state.detectedBoxes.push({
+      id: customId,
+      box_2d: [ymin, xmin, ymax, xmax],
+      label: `Rahmen ${state.detectedBoxes.length + 1}`,
+    });
+    state.selectedBoxIds.add(customId);
+    state.mask = null;
+    renderBoxes();
+  });
+
+  $("objDetectAgainBtn").addEventListener("click", detectObjectsOnBase);
+  $("objClearSelBtn").addEventListener("click", () => {
+    state.selectedBoxIds.clear();
+    renderBoxes();
+  });
+
+  renderBoxes();
+}
+
+/* Interactive Mask Painter */
+  .mask-editor {
+    display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%;
+  }
+  .mask-canvas-wrap {
+    position: relative; display: inline-block; border: 1px solid var(--accent);
+    border-radius: 10px; overflow: hidden; background: #000; touch-action: none;
+  }
+  .mask-canvas-wrap canvas { display: block; max-width: 100%; max-height: calc(100vh - 280px); cursor: crosshair; }
+  .mask-controls {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px;
+  }
+
+  /* Interactive Object Selector (Soft-Mask / RGBA-native) */
+  .obj-editor { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+  .obj-stage {
+    position: relative; display: inline-block; border-radius: 10px;
+    border: 1px solid var(--border); overflow: hidden; user-select: none; touch-action: none;
+  }
+  .obj-stage img {
+    display: block; max-width: 100%; max-height: calc(100vh - 300px); pointer-events: none;
+  }
+  .obj-box {
+    position: absolute; border: 2px solid rgba(56, 189, 248, 0.9);
+    background: rgba(56, 189, 248, 0.12); cursor: pointer; transition: all .12s;
+  }
+  .obj-box:hover {
+    border-color: var(--accent); background: rgba(250, 204, 21, 0.22); z-index: 5;
+  }
+  .obj-box.selected {
+    border: 2.5px solid #ff2448; background: rgba(255, 36, 72, 0.22);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.6); z-index: 6;
+  }
+  .obj-box-label {
+    position: absolute; top: -22px; left: -2px; white-space: nowrap;
+    background: rgba(12, 13, 16, 0.88); color: #e2e8f0; border: 1px solid rgba(56, 189, 248, 0.7);
+    font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 5px; pointer-events: none;
+  }
+  .obj-box.selected .obj-box-label {
+    background: #ff2448; color: #fff; border-color: #ff2448;
+  }
+  .obj-draw-preview {
+    position: absolute; border: 2px dashed var(--accent); background: rgba(250, 204, 21, 0.18);
+    pointer-events: none; z-index: 10;
+  }
+  .obj-chips {
+    display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 960px;
+  }
+  .obj-chip {
+    border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+    padding: 4px 10px; border-radius: 999px; cursor: pointer; font-size: 12px; font-weight: 600;
+  }
+  .obj-chip:hover { border-color: var(--accent); color: var(--text); }
+  .obj-chip.selected { border-color: #ff2448; background: rgba(255, 36, 72, 0.2); color: #fff; }
+
+  /* Layers Composite Viewer */
+  .layers-viewer {
+    display: grid; grid-template-columns: 1fr 250px; gap: 14px; width: 100%; max-width: 1180px; align-items: start;
+  }
+  .layers-canvas {
+    position: relative; width: 100%; border-radius: 10px; border: 1px solid var(--border);
+    overflow: hidden; display: grid; place-items: center; min-height: 320px;
+  }
+  .layers-canvas img.layer-base { width: 100%; max-height: calc(100vh - 245px); object-fit: contain; display: block; }
+  .layers-canvas img.layer-overlay {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none;
+  }
+  .layers-list {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 230px); overflow-y: auto;
+  }
+  .layer-row {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .layer-row-top { display: flex; align-items: center; gap: 8px; }
+  .layer-row-top img { width: 36px; height: 36px; object-fit: contain; border-radius: 5px; border: 1px solid var(--border); }
+  .layer-row-top span { flex: 1; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Multi-output strip */
+  .output-strip {
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+  }
+  .output-pill {
+    display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 8px;
+    background: var(--panel); border: 1px solid var(--border); cursor: pointer; font-size: 12px;
+  }
+  .output-pill.active { border-color: var(--accent); background: var(--accent-dim); }
+  .output-pill img { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; }
+
+  /* Code / JSON / Notes */
+  pre.code-view {
+    width: 100%; max-width: 960px; max-height: calc(100vh - 240px); overflow: auto;
+    background: #090a0d; border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; font-family: var(--mono); font-size: 12px; color: #dbeafe; margin: 0;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .notes-bar {
+    width: 100%; max-width: 960px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 9px; padding: 10px 12px; font-size: 12.5px; color: var(--muted);
+  }
+  .notes-bar strong { color: var(--text); }
+  .fx-box {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: rgba(250, 204, 21, 0.04); padding: 10px 11px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .fx-box-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11.5px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .fx-item { display: flex; flex-direction: column; gap: 2px; }
+  .fx-desc { font-size: 11px; color: var(--muted); padding-left: 23px; line-height: 1.35; }
+  .fx-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .fx-badge {
+    font-size: 11px; padding: 2px 7px; border-radius: 999px;
+    background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(250, 204, 21, 0.35);
+    font-weight: 600;
+  }
+  .fx-badge.raw {
+    background: var(--panel-2); color: var(--muted); border-color: var(--border);
+  }
+  .error-banner {
+    width: 100%; max-width: 720px; background: rgba(248, 113, 113, .12);
+    border: 1px solid rgba(248, 113, 113, .45); color: #fecaca;
+    border-radius: 10px; padding: 12px 14px; font-size: 13px;
+  }
+
+  /* Loading overlay */
+  .loading-overlay {
+    position: absolute; inset: 0; background: rgba(12, 13, 16, .82); backdrop-filter: blur(4px);
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; z-index: 20;
+  }
+  .loading-overlay.show { display: flex; }
+  .spinner {
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 3px solid var(--border); border-top-color: var(--accent);
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Right History Pane */
+  .history-pane {
+    background: var(--panel); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .history-header {
+    padding: 12px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 13px;
+  }
+  .history-list {
+    flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .hist-card {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
+    padding: 8px; cursor: pointer; display: flex; gap: 9px; align-items: center;
+    transition: border-color .15s;
+  }
+  .hist-card:hover { border-color: #4b5563; }
+  .hist-card.active { border-color: var(--accent); background: var(--accent-dim); }
+  .hist-thumb {
+    width: 48px; height: 48px; border-radius: 6px; object-fit: cover; flex-shrink: 0;
+    background: #000; border: 1px solid var(--border);
+  }
+  .hist-meta { flex: 1; min-width: 0; }
+  .hist-mode {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--accent);
+    display: flex; justify-content: space-between;
+  }
+  .hist-prompt {
+    font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+  .hist-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-badge">NB3</div>
+    <span>Nano Banana 3 Studio</span>
+  </div>
+
+  <div class="mode-tabs" id="modeTabs">
+    <button class="mode-tab active" data-mode="generate">Generate</button>
+    <button class="mode-tab" data-mode="edit">Edit &amp; Mask</button>
+    <button class="mode-tab" data-mode="svg">SVG</button>
+    <button class="mode-tab" data-mode="layers">Layers</button>
+    <button class="mode-tab" data-mode="upscale">Upscale</button>
+    <button class="mode-tab" data-mode="perceive">Perceive</button>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:8px;">
+    <button class="credits-pill" id="creditsPill" type="button" title="Credits & API-Verbrauch anzeigen / einstellen">
+      <span>💳</span>
+      <span id="creditsPillText">Verbrauch: …</span>
+    </button>
+    <div class="status-pill" id="apiStatus">
+      <span class="dot" id="apiDot"></span>
+      <span id="apiStatusText">Prüfe API Key…</span>
+    </div>
+  </div>
+</header>
+
+<!-- Credits & Usage Modal -->
+<div class="modal-backdrop" id="billingModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>💳 Credits &amp; API-Verbrauch</h3>
+      <button class="btn sm" type="button" id="closeBillingBtn">✕</button>
+    </div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.45;background:var(--panel-2);padding:10px 12px;border-radius:9px;border:1px solid var(--border);">
+      Die Gemini Developer API liefert keinen direkten Kontostand-Abruf. Trage hier dein aktuelles Guthaben aus Google Cloud / AI Studio ein – das Studio berechnet jeden Aufruf automatisch anhand der echten Token-Zahlen (<code>interaction.usage</code>) und zieht ihn ab.
+      <div style="margin-top:6px;display:flex;gap:12px;flex-wrap:wrap;">
+        <a href="https://aistudio.google.com/usage" target="_blank" style="color:var(--accent);">↗ Google AI Studio Usage öffnen</a>
+        <a href="https://console.cloud.google.com/billing" target="_blank" style="color:var(--accent);">↗ Google Cloud Billing öffnen</a>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Rest-Credits</div><div class="kpi-val accent" id="kpiRemaining">—</div></div>
+      <div class="kpi-card"><div class="kpi-label">Verbrauch gesamt</div><div class="kpi-val" id="kpiTotal">$0.00</div></div>
+      <div class="kpi-card"><div class="kpi-label">Verbrauch heute</div><div class="kpi-val" id="kpiToday">$0.00</div></div>
+      <div class="kpi-card"><div class="kpi-label">API-Calls / Tokens</div><div class="kpi-val" id="kpiCalls">0</div></div>
+    </div>
+
+    <div class="grid-2" style="grid-template-columns:1.2fr 0.8fr 0.8fr;">
+      <div class="field">
+        <label>Start-Guthaben (USD)</label>
+        <input type="number" id="billingStartInput" step="0.01" min="0" placeholder="z. B. 300.00" />
+      </div>
+      <div class="field">
+        <label>Anzeige-Währung</label>
+        <select id="billingCurrencySelect">
+          <option value="USD">USD ($)</option>
+          <option value="EUR">EUR (€)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>USD → EUR Kurs</label>
+        <input type="number" id="billingRateInput" step="0.01" min="0.1" value="0.92" />
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;">
+      <button class="btn sm danger" type="button" id="billingResetBtn">Verbrauchs-Zähler zurücksetzen</button>
+      <button class="btn sm active" type="button" id="billingSaveBtn">✓ Speichern</button>
+    </div>
+
+    <div style="font-size:11.5px;color:var(--muted);">
+      <strong>Richtpreise (Paid Tier):</strong> Nano Banana 3: $1.50/1M Input • $30/1M Bild-Output (~$0.034 1K, ~$0.050 2K, ~$0.113 4K, ~$0.340 8K) • $7.50/1M Text/Thinking.
+    </div>
+
+    <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:9px;">
+      <table class="billing-table">
+        <thead>
+          <tr><th>Zeit</th><th>Modus</th><th>Größe</th><th class="num">Tokens</th><th class="num">Kosten</th></tr>
+        </thead>
+        <tbody id="billingEventsBody">
+          <tr><td colspan="5" style="text-align:center;color:var(--muted);">Noch keine API-Aufrufe erfasst</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="workspace">
+  <!-- LEFT: CONTROLS -->
+  <aside class="controls-pane">
+    <div class="controls-scroll">
+
+      <!-- Prompt -->
+      <div class="field" id="fieldPrompt">
+        <label>
+          <span id="promptLabel">Prompt</span>
+          <span style="font-weight:400;text-transform:none" id="promptHint"></span>
+        </label>
+        <textarea id="promptInput" placeholder="Beschreibe das gewünschte Bild oder die Änderung…"></textarea>
+      </div>
+
+      <!-- Perceive preset -->
+      <div class="field" id="fieldKind" style="display:none">
+        <label>Perception Map Typ</label>
+        <select id="kindSelect">
+          <option value="segmentation">Segmentation (Instanz-Segmentierung)</option>
+          <option value="depth">Depth (Tiefenkarte)</option>
+          <option value="normals">Normals (3D Oberflächen-Normalen)</option>
+        </select>
+      </div>
+
+      <!-- Layers count -->
+      <div class="field" id="fieldCount" style="display:none">
+        <label>Anzahl Layer (3–6)</label>
+        <select id="countSelect">
+          <option value="3">3 Layer</option>
+          <option value="4" selected>4 Layer (Standard)</option>
+          <option value="5">5 Layer</option>
+          <option value="6">6 Layer</option>
+        </select>
+      </div>
+
+      <!-- Inputs Dropzone -->
+      <div class="field" id="fieldInputs">
+        <label>
+          <span id="inputsLabel">Referenzbilder (optional)</span>
+          <button class="btn sm" type="button" id="clearInputsBtn" style="display:none">Leeren</button>
+        </label>
+        <div class="dropzone" id="inputDropzone">
+          <div class="dropzone-hint" id="inputsHint">Bilder hierher ziehen oder klicken zum Auswählen</div>
+          <input type="file" id="inputFilePicker" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
+        </div>
+        <div class="thumb-list" id="inputThumbs"></div>
+      </div>
+
+      <!-- Mask / Object selection controls (Edit mode only) -->
+      <div class="field" id="fieldMask" style="display:none">
+        <label>
+          <span>Bereich / Objekt wählen</span>
+          <button class="btn sm" type="button" id="clearMaskBtn" style="display:none">Auswahl löschen</button>
+        </label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn sm active" type="button" id="detectObjectsBtn" style="flex:1" title="Objekte automatisch erkennen & einrahmen (RGBA-nativ, kein weißer Rand)">🎯 Objekte erkennen</button>
+          <button class="btn sm" type="button" id="openObjectBoxBtn" title="Rahmen direkt auf dem Bild ziehen">▭ Rahmen</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn sm" type="button" id="openMaskPainterBtn" style="flex:1">🖌️ Pinsel-Maske</button>
+          <button class="btn sm" type="button" id="uploadMaskBtn">📁 PNG laden</button>
+          <input type="file" id="maskFilePicker" accept="image/png,image/jpeg,image/webp" hidden />
+        </div>
+        <div id="maskStatusText" style="font-size:11.5px;color:var(--muted);">Keine Auswahl aktiv (gesamtes Bild bearbeitbar)</div>
+      </div>
+
+      <!-- Size & Aspect Ratio -->
+      <div class="grid-2">
+        <div class="field" id="fieldSize">
+          <label>Auflösung</label>
+          <select id="sizeSelect">
+            <option value="1K">1K</option>
+            <option value="2K" selected>2K</option>
+            <option value="4K">4K</option>
+            <option value="8K">8K</option>
+          </select>
+        </div>
+        <div class="field" id="fieldAspect">
+          <label>Seitenverhältnis</label>
+          <select id="aspectSelect">
+            <option value="">Auto</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Background & MIME -->
+      <div class="grid-2" id="rowBgMime">
+        <div class="field" id="fieldBackground">
+          <label>Hintergrund</label>
+          <select id="backgroundSelect">
+            <option value="auto">Auto</option>
+            <option value="transparent">Transparent (PNG)</option>
+            <option value="opaque">Opaque</option>
+          </select>
+        </div>
+        <div class="field" id="fieldMime">
+          <label>Format (MIME)</label>
+          <select id="mimeSelect">
+            <option value="">Auto</option>
+            <option value="image/png">PNG</option>
+            <option value="image/jpeg">JPEG</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Thinking level -->
+      <div class="field" id="fieldThinking">
+        <label>Thinking Level</label>
+        <select id="thinkingSelect">
+          <option value="minimal">Minimal</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+      </div>
+
+      <!-- Multi-turn prev interaction ID -->
+      <div class="field" id="fieldPrev">
+        <label>
+          <span>Multi-Turn Interaction ID</span>
+          <button class="btn sm" type="button" id="clearPrevBtn" style="display:none">Zurücksetzen</button>
+        </label>
+        <input type="text" id="prevInput" placeholder="Optional: previous_interaction_id" />
+      </div>
+
+      <!-- Checkboxes -->
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        <label class="check-row" id="rowCleanAlpha">
+          <input type="checkbox" id="cleanAlphaCheck" />
+          <span>Clean Alpha (schwache Alpha-Pixel &lt; 16 entfernen)</span>
+        </label>
+        <label class="check-row" id="rowFitMask" style="display:none">
+          <input type="checkbox" id="fitMaskCheck" checked />
+          <span>Fit Mask (Maske automatisch auf Bildgröße skalieren)</span>
+        </label>
+        <div class="fx-box" id="studioFxBox" style="display:none">
+          <div class="fx-box-head">
+            <span>Lokale Studio-Nachbearbeitung</span>
+            <button class="btn sm" type="button" id="toggleRawFxBtn" title="Alle lokalen Hilfsfunktionen ein-/ausschalten">Roh-Modus</button>
+          </div>
+          <div class="fx-item">
+            <label class="check-row">
+              <input type="checkbox" id="preserveOutsideCheck" checked />
+              <span>Original außerhalb Box/Maske schützen</span>
+            </label>
+            <div class="fx-desc">Übernimmt unveränderte Original-Pixel (RGBA) außerhalb der Auswahl. Aus = komplettes rohes API-Bild.</div>
+          </div>
+          <div class="fx-item">
+            <label class="check-row">
+              <input type="checkbox" id="defringeWhiteCheck" checked />
+              <span>White-Halo Defringing (Alpha-Kanten)</span>
+            </label>
+            <div class="fx-desc">Rechnet weißen Matte-Saum aus halbtransparenten Kanten (0 &lt; α &lt; 250) mathematisch heraus.</div>
+          </div>
+          <div class="fx-item">
+            <label class="check-row">
+              <input type="checkbox" id="edgeBleedCheck" checked />
+              <span>Edge-Color-Bleeding bei Hard-Mask</span>
+            </label>
+            <div class="fx-desc">Füllt transparente Bereiche vor dem Hard-Mask-Call mit Randfarben statt Weiß (nur bei RGBA + Pinsel-/PNG-Maske).</div>
+          </div>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="showThoughtsCheck" />
+          <span>Thought-Summary anzeigen (Thinking-Schritte des Modells)</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="dryRunCheck" />
+          <span>Dry-Run (nur API-Payload prüfen, kein API-Aufruf)</span>
+        </label>
+      </div>
+
+      <!-- Advanced -->
+      <details class="advanced">
+        <summary>Erweiterte Einstellungen <span>▾</span></summary>
+        <div class="adv-body">
+          <div class="field">
+            <label>Modell ID</label>
+            <input type="text" id="modelInput" value="gemini-nano-banana-3" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Timeout (Sek.)</label>
+              <input type="number" id="timeoutInput" value="300" min="30" max="1200" />
+            </div>
+            <div class="field">
+              <label>Output-Name</label>
+              <input type="text" id="outInput" placeholder="Auto (Timestamp)" />
+            </div>
+          </div>
+          <div class="field">
+            <label>API Key Override (optional)</label>
+            <input type="password" id="apiKeyInput" placeholder="Nutzt sonst GEMINI_API_KEY" />
+          </div>
+        </div>
+      </details>
+
+      <!-- CLI Preview -->
+      <div class="field">
+        <label>Entsprechender nb3.py CLI-Befehl</label>
+        <div class="cli-box" id="cliPreview"></div>
+      </div>
+
+    </div>
+
+    <div class="controls-footer">
+      <button class="btn primary" id="runBtn" type="button">▶ Ausführen</button>
+    </div>
+  </aside>
+
+  <!-- CENTER: STAGE / VIEWER -->
+  <main class="stage-pane">
+    <div class="stage-toolbar">
+      <div class="toolbar-group" id="viewModeButtons">
+        <button class="btn sm active" data-view="single">Einzelansicht</button>
+        <button class="btn sm" data-view="compare" id="btnViewCompare" style="display:none">Vorher / Nachher</button>
+        <button class="btn sm" data-view="heatmap" id="btnViewHeatmap" style="display:none">🔥 Diff-Heatmap</button>
+        <button class="btn sm" data-view="defringe" id="btnViewDefringe" style="display:none">✨ Kanten-Defringe</button>
+        <button class="btn sm" data-view="sidebyside" id="btnViewSbs" style="display:none">Nebeneinander</button>
+        <button class="btn sm" data-view="layers" id="btnViewLayers" style="display:none">Layer-Stack</button>
+        <button class="btn sm" data-view="svgcode" id="btnViewSvgCode" style="display:none">SVG-Code</button>
+        <button class="btn sm" data-view="objects" id="btnViewObjects" style="display:none">🎯 Objekt-Auswahl</button>
+        <button class="btn sm" data-view="mask" id="btnViewMask" style="display:none">🖌️ Masken-Editor</button>
+      </div>
+
+      <div class="toolbar-group" id="zoomControls" style="display:none">
+        <button class="btn sm" id="zoomOutBtn" title="Herauszoomen (−)">−</button>
+        <button class="btn sm zoom-readout" id="zoomResetBtn" title="Zoom zurücksetzen (Fit)">100%</button>
+        <button class="btn sm" id="zoomInBtn" title="Hineinzoomen (+)">+</button>
+        <button class="btn sm" id="zoom200Btn" title="250% Detail-Zoom">2.5×</button>
+      </div>
+
+      <div class="toolbar-group" id="actionButtons">
+        <button class="btn sm active" id="checkerToggle" title="Transparenz-Raster umschalten">▦ Transparenz</button>
+        <button class="btn sm" id="btnContinueTurn" style="display:none">💬 Multi-Turn</button>
+        <button class="btn sm" id="btnSendEdit" style="display:none">→ Edit</button>
+        <button class="btn sm" id="btnSendLayers" style="display:none">→ Layers</button>
+        <button class="btn sm" id="btnSendUpscale" style="display:none">→ Upscale</button>
+        <button class="btn sm" id="btnSendPerceive" style="display:none">→ Perceive</button>
+        <a class="btn sm" id="btnDownload" style="display:none" download>⬇ Download</a>
+      </div>
+    </div>
+
+    <div class="stage-body" id="stageBody">
+      <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div style="font-weight:700;font-size:14px;" id="loadingTitle">Nano Banana 3 arbeitet…</div>
+        <div style="color:var(--muted);font-size:12px;" id="loadingTimer">0.0 s</div>
+      </div>
+
+      <div id="stageContent" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;">
+        <div class="empty-state">
+          <h2>Nano Banana 3 Studio</h2>
+          <p>Wähle oben ein Tool (<strong>Generate, Edit &amp; Mask, SVG, Layers, Upscale, Perceive</strong>), stelle links deine Parameter ein und starte einen Durchlauf. Du kannst Ergebnisse direkt per <strong>Vorher/Nachher-Slider</strong>, <strong>Layer-Stack</strong> oder <strong>SVG-Vorschau</strong> vergleichen.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- RIGHT: HISTORY -->
+  <aside class="history-pane">
+    <div class="history-header">
+      <span>Verlauf (out/nb3)</span>
+      <button class="btn sm" id="refreshHistoryBtn" title="Aktualisieren">↻</button>
+    </div>
+    <div class="history-list" id="historyList">
+      <div style="color:var(--muted);font-size:12px;padding:12px;text-align:center;">Noch keine Durchläufe</div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const state = {
+  mode: "generate",
+  config: null,
+  inputs: [],       // [{name, data_url?, existing_url?, preview_url}]
+  mask: null,       // {name, data_url, preview_url}
+  detectedBoxes: [], // [{id, box_2d: [ymin,xmin,ymax,xmax], label}]
+  selectedBoxIds: new Set(),
+  currentRun: null, // last completed or selected history run
+  dryRunPayload: null,
+  selectedOutputIdx: 0,
+  viewMode: "single", // single | compare | heatmap | sidebyside | layers | svgcode | mask
+  checkerboard: true,
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+  heatmap: {
+    overlay: "after",   // after | before | pure
+    channel: "rgba",    // rgba | rgb | alpha
+    gain: 4,
+    opacity: 0.78,
+    threshold: 2,
+    cacheKey: null,
+    origData: null,
+    outData: null,
+    w: 0,
+    h: 0,
+  },
+  defringe: {
+    strength: 100,
+    colorPull: 35,
+    choke: 0,
+    alphaFloor: 12,
+    bg: "dark",       // checker | dark | black | white
+    showOrig: false,
+    cacheKey: null,
+    srcData: null,
+    w: 0,
+    h: 0,
+  },
+  history: [],
+  billing: null,
+  layerState: [],   // [{visible: true, opacity: 1}]
+  // Mask painter
+  maskPainter: {
+    brushSize: 36,
+    erase: false,
+    drawing: false,
+    imgW: 0,
+    imgH: 0,
+    maskCanvas: null, // offscreen binary canvas at native resolution
+    displayCanvas: null,
+    baseImg: null,
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+
+async function init() {
+  const res = await fetch("/api/config");
+  state.config = await res.json();
+
+  // API key indicator
+  const dot = $("apiDot");
+  const txt = $("apiStatusText");
+  if (state.config.has_api_key) {
+    dot.classList.add("ok");
+    txt.textContent = "GEMINI_API_KEY aktiv";
+  } else {
+    txt.textContent = "Kein GEMINI_API_KEY (in Erweitert eintragen)";
+  }
+
+  // Aspect ratios
+  const sel = $("aspectSelect");
+  for (const r of state.config.supported_ratios) {
+    const opt = document.createElement("option");
+    opt.value = r; opt.textContent = r;
+    sel.appendChild(opt);
+  }
+  $("modelInput").value = state.config.model;
+
+  bindEvents();
+  setMode("generate");
+  await Promise.all([loadHistory(), loadBilling()]);
+}
+
+function bindEvents() {
+  // Mode tabs
+  $("modeTabs").addEventListener("click", (e) => {
+    const btn = e.target.closest(".mode-tab");
+    if (btn) setMode(btn.dataset.mode);
+  });
+
+  // View mode buttons
+  $("viewModeButtons").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-view]");
+    if (!btn) return;
+    state.viewMode = btn.dataset.view;
+    renderStage();
+  });
+
+  // Checkerboard toggle
+  $("checkerToggle").addEventListener("click", () => {
+    state.checkerboard = !state.checkerboard;
+    $("checkerToggle").classList.toggle("active", state.checkerboard);
+    renderStage();
+  });
+
+  // Zoom controls
+  $("zoomOutBtn").addEventListener("click", () => setZoom(state.zoom / 1.3));
+  $("zoomInBtn").addEventListener("click", () => setZoom(state.zoom * 1.3));
+  $("zoomResetBtn").addEventListener("click", () => resetZoom());
+  $("zoom200Btn").addEventListener("click", () => setZoom(state.zoom > 2 ? 1 : 2.5));
+
+  // Dropzone inputs
+  const dz = $("inputDropzone");
+  const picker = $("inputFilePicker");
+  dz.addEventListener("click", () => picker.click());
+  dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+  dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+  dz.addEventListener("drop", async (e) => {
+    e.preventDefault(); dz.classList.remove("dragover");
+    await addFilesAsInputs(e.dataTransfer.files);
+  });
+  picker.addEventListener("change", async () => {
+    await addFilesAsInputs(picker.files);
+    picker.value = "";
+  });
+  $("clearInputsBtn").addEventListener("click", () => {
+    state.inputs = [];
+    clearMask();
+    renderInputs();
+    updateCliPreview();
+  });
+
+  // Object detection & Soft-Mask controls
+  $("detectObjectsBtn").addEventListener("click", detectObjectsOnBase);
+  $("openObjectBoxBtn").addEventListener("click", () => {
+    if (!state.inputs.length) {
+      alert("Bitte lade zuerst ein Basisbild für den Edit-Modus.");
+      return;
+    }
+    state.viewMode = "objects";
+    renderStage();
+  });
+
+  // Mask controls
+  $("openMaskPainterBtn").addEventListener("click", () => {
+    if (!state.inputs.length) {
+      alert("Bitte lade zuerst ein Basisbild für den Edit-Modus.");
+      return;
+    }
+    state.viewMode = "mask";
+    renderStage();
+  });
+  $("uploadMaskBtn").addEventListener("click", () => $("maskFilePicker").click());
+  $("maskFilePicker").addEventListener("change", async () => {
+    const f = $("maskFilePicker").files[0];
+    if (!f) return;
+    const dataUrl = await fileToDataURL(f);
+    state.selectedBoxIds.clear();
+    state.mask = { name: f.name, data_url: dataUrl, preview_url: dataUrl };
+    updateMaskStatus();
+    updateCliPreview();
+    $("maskFilePicker").value = "";
+  });
+  $("clearMaskBtn").addEventListener("click", () => {
+    clearMask();
+    if (state.viewMode === "mask" || state.viewMode === "objects") renderStage();
+    updateCliPreview();
+  });
+
+  // Prev clear
+  $("clearPrevBtn").addEventListener("click", () => {
+    $("prevInput").value = "";
+    $("clearPrevBtn").style.display = "none";
+    updateCliPreview();
+  });
+  $("prevInput").addEventListener("input", () => {
+    $("clearPrevBtn").style.display = $("prevInput").value.trim() ? "" : "none";
+    updateCliPreview();
+  });
+
+  // Pipeline action buttons
+  $("btnContinueTurn").addEventListener("click", () => {
+    if (!state.currentRun?.interaction_id) return;
+    $("prevInput").value = state.currentRun.interaction_id;
+    $("clearPrevBtn").style.display = "";
+    if (!["generate", "edit"].includes(state.mode)) setMode("generate");
+    $("promptInput").focus();
+    updateCliPreview();
+  });
+  $("btnSendEdit").addEventListener("click", () => sendActiveOutputTo("edit"));
+  $("btnSendLayers").addEventListener("click", () => sendActiveOutputTo("layers"));
+  $("btnSendUpscale").addEventListener("click", () => sendActiveOutputTo("upscale"));
+  $("btnSendPerceive").addEventListener("click", () => sendActiveOutputTo("perceive"));
+
+  // Refresh history
+  $("refreshHistoryBtn").addEventListener("click", loadHistory);
+
+  // Billing modal
+  $("creditsPill").addEventListener("click", async () => {
+    await loadBilling();
+    $("billingModal").classList.add("open");
+  });
+  $("closeBillingBtn").addEventListener("click", () => $("billingModal").classList.remove("open"));
+  $("billingModal").addEventListener("click", (e) => {
+    if (e.target === $("billingModal")) $("billingModal").classList.remove("open");
+  });
+  $("billingSaveBtn").addEventListener("click", saveBillingSettings);
+  $("billingResetBtn").addEventListener("click", async () => {
+    if (!confirm("Lokalen Verbrauchs-Zähler wirklich auf 0 zurücksetzen?")) return;
+    await fetch("/api/billing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reset_events: true }),
+    });
+    await loadBilling();
+  });
+
+  // Toggle all local Studio post-processing (Raw vs Assisted)
+  $("toggleRawFxBtn").addEventListener("click", () => {
+    const anyOn = $("preserveOutsideCheck").checked || $("defringeWhiteCheck").checked || $("edgeBleedCheck").checked;
+    const next = !anyOn;
+    $("preserveOutsideCheck").checked = next;
+    $("defringeWhiteCheck").checked = next;
+    $("edgeBleedCheck").checked = next;
+    updateFxToggleLabel();
+  });
+  for (const id of ["preserveOutsideCheck", "defringeWhiteCheck", "edgeBleedCheck"]) {
+    $(id).addEventListener("change", updateFxToggleLabel);
+  }
+  updateFxToggleLabel();
+
+  // Run button
+  $("runBtn").addEventListener("click", runTool);
+
+  // Live CLI preview on any input change
+  for (const el of document.querySelectorAll(".controls-pane input, .controls-pane select, .controls-pane textarea")) {
+    el.addEventListener("input", updateCliPreview);
+    el.addEventListener("change", updateCliPreview);
+  }
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  for (const b of document.querySelectorAll(".mode-tab")) {
+    b.classList.toggle("active", b.dataset.mode === mode);
+  }
+
+  const show = (id, cond) => { $(id).style.display = cond ? "" : "none"; };
+
+  show("fieldPrompt", mode !== "upscale");
+  show("fieldKind", mode === "perceive");
+  show("fieldCount", mode === "layers");
+  show("fieldMask", mode === "edit");
+  show("rowFitMask", mode === "edit");
+  show("studioFxBox", mode === "edit");
+  show("fieldAspect", mode !== "upscale");
+  show("fieldBackground", mode === "generate" || mode === "edit");
+  show("fieldMime", mode === "generate" || mode === "edit" || mode === "upscale");
+  show("rowBgMime", mode === "generate" || mode === "edit" || mode === "upscale");
+  show("fieldThinking", mode !== "upscale");
+  show("fieldPrev", mode === "generate" || mode === "edit");
+  show("rowCleanAlpha", mode === "generate" || mode === "edit" || mode === "layers");
+
+  // Configure prompt labels
+  if (mode === "generate") {
+    $("promptLabel").textContent = "Prompt";
+    $("promptHint").textContent = "Pflichtfeld";
+    $("promptInput").placeholder = "z. B. Minimalistisches Produktfoto einer Espressomaschine, Studio-Licht…";
+    $("inputsLabel").textContent = "Referenzbilder (optional, bis 14)";
+    $("inputsHint").textContent = "Optionale Referenzbilder hierher ziehen oder klicken";
+  } else if (mode === "edit") {
+    $("promptLabel").textContent = "Bearbeitungs-Anweisung";
+    $("promptHint").textContent = "Pflichtfeld";
+    $("promptInput").placeholder = "z. B. Ersetze den Hintergrund durch ein modernes Büro…";
+    $("inputsLabel").textContent = "Basisbild (#1) + optionale Referenzen";
+    $("inputsHint").textContent = "Basisbild zuerst wählen (weitere sind Referenzen)";
+  } else if (mode === "svg") {
+    $("promptLabel").textContent = "Grafik / Diagramm / Poster Prompt";
+    $("promptHint").textContent = "Pflichtfeld";
+    $("promptInput").placeholder = "z. B. Isometrische Architektur-Infografik als sauberer Vektor…";
+    $("inputsLabel").textContent = "Referenzbilder (optional)";
+    $("inputsHint").textContent = "Optionale Vorlagen hierher ziehen";
+  } else if (mode === "layers") {
+    $("promptLabel").textContent = "Custom Layer-Anweisung (optional)";
+    $("promptHint").textContent = "Leer = Standard";
+    $("promptInput").placeholder = "Optional: Beschreibe welche Objekte auf welche Layer sollen…";
+    $("inputsLabel").textContent = "Eingabebild (Pflicht, 1 Bild)";
+    $("inputsHint").textContent = "Bild zum Zerlegen in transparente Layer wählen";
+  } else if (mode === "upscale") {
+    $("inputsLabel").textContent = "Bilder zum Hochskalieren (1–14)";
+    $("inputsHint").textContent = "1 bis 14 Bilder für direktes Upscaling wählen";
+  } else if (mode === "perceive") {
+    $("promptLabel").textContent = "Custom Prompt (optional)";
+    $("promptHint").textContent = "Leer = Preset";
+    $("promptInput").placeholder = "Optional: Überschreibt das gewählte Perception-Preset…";
+    $("inputsLabel").textContent = "Eingabebild (Pflicht, 1 Bild)";
+    $("inputsHint").textContent = "Bild für Segmentierung / Depth / Normals wählen";
+  }
+
+  // Configure allowed size options
+  const sizeSel = $("sizeSelect");
+  const prevSize = sizeSel.value;
+  let sizes = ["1K", "2K", "4K", "8K"];
+  if (mode === "svg" || mode === "layers" || mode === "perceive") sizes = ["1K", "2K", "4K"];
+  if (mode === "upscale") sizes = ["2K", "4K", "8K"];
+  sizeSel.innerHTML = sizes.map(s => `<option value="${s}">${s}</option>`).join("");
+  if (sizes.includes(prevSize)) sizeSel.value = prevSize;
+  else sizeSel.value = mode === "upscale" ? "4K" : "2K";
+
+  // Configure thinking options
+  const thinkSel = $("thinkingSelect");
+  const prevThink = thinkSel.value;
+  const thinks = mode === "svg" ? ["medium", "high"] : ["minimal", "medium", "high"];
+  thinkSel.innerHTML = thinks.map(t => `<option value="${t}">${t[0].toUpperCase() + t.slice(1)}</option>`).join("");
+  if (thinks.includes(prevThink)) thinkSel.value = prevThink;
+  else thinkSel.value = (mode === "layers" || mode === "perceive") ? "high" : "medium";
+
+  // MIME options
+  const mimeSel = $("mimeSelect");
+  if (mode === "edit" || mode === "upscale") {
+    mimeSel.innerHTML = `<option value="image/png">PNG</option><option value="image/jpeg">JPEG</option>`;
+  } else {
+    mimeSel.innerHTML = `<option value="">Auto</option><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option>`;
+  }
+
+  // Background options
+  const bgSel = $("backgroundSelect");
+  if (mode === "edit") {
+    bgSel.innerHTML = `<option value="">Unverändert</option><option value="auto">Auto</option><option value="transparent">Transparent (PNG)</option><option value="opaque">Opaque</option>`;
+  } else {
+    bgSel.innerHTML = `<option value="auto">Auto</option><option value="transparent">Transparent (PNG)</option><option value="opaque">Opaque</option>`;
+  }
+
+  // Single-input trim if switching to layers/perceive
+  if ((mode === "layers" || mode === "perceive") && state.inputs.length > 1) {
+    state.inputs = [state.inputs[0]];
+  }
+  renderInputs();
+  updateMaskStatus();
+  updateCliPreview();
+  renderToolbar();
+}
+
+function fileToDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+}
+
+async function addFilesAsInputs(fileList) {
+  const files = Array.from(fileList || []).filter(f => f.type.startsWith("image/"));
+  if (!files.length) return;
+  const singleOnly = state.mode === "layers" || state.mode === "perceive";
+  if (singleOnly) state.inputs = [];
+  for (const f of files) {
+    if (state.inputs.length >= 14) break;
+    const dataUrl = await fileToDataURL(f);
+    state.inputs.push({ name: f.name, data_url: dataUrl, preview_url: dataUrl });
+    if (singleOnly) break;
+  }
+  renderInputs();
+  updateCliPreview();
+}
+
+function renderInputs() {
+  const list = $("inputThumbs");
+  $("clearInputsBtn").style.display = state.inputs.length ? "" : "none";
+  list.innerHTML = "";
+  state.inputs.forEach((item, idx) => {
+    const card = document.createElement("div");
+    card.className = "thumb-card";
+    const badge = (state.mode === "edit" && idx === 0) ? "BASIS" : `#${idx + 1}`;
+    card.innerHTML = `
+      <img src="${item.preview_url}" alt="${escapeHtml(item.name)}" />
+      <span class="thumb-badge">${badge}</span>
+      <button class="thumb-del" title="Entfernen">×</button>
+    `;
+    card.querySelector(".thumb-del").addEventListener("click", (e) => {
+      e.stopPropagation();
+      state.inputs.splice(idx, 1);
+      if (idx === 0) clearMask();
+      renderInputs();
+      updateCliPreview();
+    });
+    list.appendChild(card);
+  });
+}
+
+function clearMask() {
+  state.mask = null;
+  state.maskPainter.maskCanvas = null;
+  state.detectedBoxes = [];
+  state.selectedBoxIds.clear();
+  updateMaskStatus();
+}
+
+function getSelectedSoftBoxes() {
+  return state.detectedBoxes.filter(b => state.selectedBoxIds.has(b.id));
+}
+
+function updateMaskStatus() {
+  const el = $("maskStatusText");
+  const selectedBoxes = getSelectedSoftBoxes();
+  $("clearMaskBtn").style.display = (state.mask || selectedBoxes.length) ? "" : "none";
+  if (selectedBoxes.length) {
+    const names = selectedBoxes.map(b => b.label).join(", ");
+    el.innerHTML = `<span style="color:var(--ok)">● Soft-Mask aktiv (RGBA-nativ):</span> ${escapeHtml(names)}`;
+  } else if (state.mask) {
+    el.innerHTML = `<span style="color:var(--ok)">● Hard-Mask aktiv:</span> ${escapeHtml(state.mask.name)}`;
+  } else {
+    el.textContent = "Keine Auswahl aktiv (gesamtes Bild bearbeitbar)";
+  }
+  const hasEditBase = (state.mode === "edit" && state.inputs.length > 0);
+  $("btnViewMask").style.display = hasEditBase ? "" : "none";
+  $("btnViewObjects").style.display = hasEditBase ? "" : "none";
+}
+
+function updateFxToggleLabel() {
+  const anyOn = $("preserveOutsideCheck").checked || $("defringeWhiteCheck").checked || $("edgeBleedCheck").checked;
+  $("toggleRawFxBtn").textContent = anyOn ? "Alle aus (Roh)" : "Alle an";
+}
+
+function collectPayload() {
+  const softBoxes = (state.mode === "edit") ? getSelectedSoftBoxes() : [];
+  return {
+    mode: state.mode,
+    model: $("modelInput").value.trim() || "gemini-nano-banana-3",
+    timeout: Number($("timeoutInput").value || 300),
+    dry_run: $("dryRunCheck").checked,
+    prompt: $("promptInput").value,
+    size: $("sizeSelect").value,
+    aspect_ratio: $("aspectSelect").value || null,
+    background: $("backgroundSelect").value || null,
+    mime: $("mimeSelect").value || null,
+    thinking: $("thinkingSelect").value,
+    prev: $("prevInput").value.trim() || null,
+    clean_alpha: $("cleanAlphaCheck").checked,
+    show_thoughts: $("showThoughtsCheck").checked,
+    fit_mask: $("fitMaskCheck").checked,
+    preserve_outside: $("preserveOutsideCheck").checked,
+    defringe_white: $("defringeWhiteCheck").checked,
+    edge_bleed_flatten: $("edgeBleedCheck").checked,
+    count: Number($("countSelect").value || 4),
+    kind: $("kindSelect").value,
+    out: $("outInput").value.trim() || null,
+    api_key: $("apiKeyInput").value.trim() || null,
+    inputs: state.inputs.map(x => x.existing_url ? { name: x.name, existing_url: x.existing_url } : { name: x.name, data_url: x.data_url }),
+    soft_mask_boxes: softBoxes.length ? softBoxes : null,
+    mask: (state.mode === "edit" && !softBoxes.length && state.mask) ? { name: state.mask.name, data_url: state.mask.data_url } : null,
+  };
+}
+
+function updateCliPreview() {
+  const p = collectPayload();
+  const parts = ["uv run nb3.py"];
+  if (p.model && p.model !== "gemini-nano-banana-3") parts.push(`--model ${p.model}`);
+  if (p.timeout && p.timeout !== 300) parts.push(`--timeout ${p.timeout}`);
+  if (p.dry_run) parts.push("--dry-run");
+  parts.push(p.mode);
+
+  if (["generate", "edit", "svg"].includes(p.mode)) {
+    const q = (p.prompt || "...").replace(/"/g, '\\"');
+    parts.push(`"${q}"`);
+  }
+  for (const inp of p.inputs) parts.push(`-i "${inp.name}"`);
+  if (p.mode === "edit" && p.mask) {
+    parts.push(`--mask "${p.mask.name}"`);
+    if (p.fit_mask) parts.push("--fit-mask");
+  }
+  if (p.mode === "layers") {
+    parts.push(`-n ${p.count}`);
+    if (p.prompt.trim()) parts.push(`-p "${p.prompt.trim().replace(/"/g, '\\"')}"`);
+  }
+  if (p.mode === "perceive") {
+    parts.push(`-k ${p.kind}`);
+    if (p.prompt.trim()) parts.push(`-p "${p.prompt.trim().replace(/"/g, '\\"')}"`);
+  }
+  if (p.mode !== "upscale" && p.aspect_ratio) parts.push(`-a ${p.aspect_ratio}`);
+  parts.push(`-s ${p.size}`);
+  if ((p.mode === "generate" || p.mode === "edit") && p.background) parts.push(`-b ${p.background}`);
+  if (["generate", "edit", "upscale"].includes(p.mode) && p.mime) parts.push(`--mime ${p.mime}`);
+  if (p.mode !== "upscale" && p.thinking) parts.push(`--thinking ${p.thinking}`);
+  if ((p.mode === "generate" || p.mode === "edit") && p.prev) parts.push(`--prev ${p.prev}`);
+  if (["generate", "edit", "layers"].includes(p.mode) && p.clean_alpha) parts.push("--clean-alpha");
+  if (p.out) parts.push(`-o "${p.out}"`);
+
+  $("cliPreview").textContent = parts.join(" ");
+}
+
+async function runTool() {
+  const payload = collectPayload();
+  const btn = $("runBtn");
+  const overlay = $("loadingOverlay");
+  const timerEl = $("loadingTimer");
+  $("loadingTitle").textContent = payload.dry_run ? "Erstelle Dry-Run Payload…" : `Nano Banana 3 (${payload.mode}) arbeitet…`;
+
+  btn.disabled = true;
+  overlay.classList.add("show");
+  const t0 = performance.now();
+  const timer = setInterval(() => {
+    timerEl.textContent = `${((performance.now() - t0) / 1000).toFixed(1)} s`;
+  }, 100);
+
+  try {
+    const res = await fetch("/api/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      showError(data.error || "Unbekannter Fehler", data.texts || []);
+      return;
+    }
+    if (data.dry_run) {
+      state.dryRunPayload = data.payload;
+      state.currentRun = null;
+      renderDryRun(data.payload);
+      return;
+    }
+    state.dryRunPayload = null;
+    selectRun(data.run);
+    await Promise.all([loadHistory(), loadBilling()]);
+  } catch (err) {
+    showError(String(err));
+  } finally {
+    clearInterval(timer);
+    overlay.classList.remove("show");
+    btn.disabled = false;
+  }
+}
+
+function showError(msg, texts = []) {
+  const extra = texts.length ? `<pre class="code-view" style="margin-top:10px">${escapeHtml(texts.join("\n\n"))}</pre>` : "";
+  $("stageContent").innerHTML = `<div class="error-banner"><strong>Fehler:</strong> ${escapeHtml(msg)}${extra}</div>`;
+}
+
+function renderDryRun(payload) {
+  renderToolbar();
+  $("stageContent").innerHTML = `
+    <div style="width:100%;max-width:960px;display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:var(--accent)">Dry-Run API Payload (kein API-Aufruf gesendet)</strong>
+      <button class="btn sm" onclick="navigator.clipboard.writeText(document.getElementById('dryJson').textContent)">Kopieren</button>
+    </div>
+    <pre class="code-view" id="dryJson">${escapeHtml(JSON.stringify(payload, null, 2))}</pre>
+  `;
+}
+
+function selectRun(run) {
+  state.currentRun = run;
+  state.selectedOutputIdx = 0;
+  state.layerState = (run.outputs || []).map(() => ({ visible: true, opacity: 1 }));
+  state.zoom = 1;
+  state.panX = 0;
+  state.panY = 0;
+  state.heatmap.cacheKey = null;
+
+  // Pick smart default view mode so user immediately sees changes!
+  if (run.mode === "layers" && run.outputs.length > 1) {
+    state.viewMode = "layers";
+  } else if (["edit", "upscale", "perceive"].includes(run.mode) && run.inputs?.length && run.outputs?.length) {
+    state.viewMode = "compare";
+  } else {
+    state.viewMode = "single";
+  }
+
+  renderHistory();
+  renderStage();
+}
+
+function activeOutput() {
+  if (!state.currentRun?.outputs?.length) return null;
+  return state.currentRun.outputs[state.selectedOutputIdx] || state.currentRun.outputs[0];
+}
+
+function renderToolbar() {
+  const run = state.currentRun;
+  const out = activeOutput();
+  const hasCompare = !!(run && run.inputs?.length && out && !out.is_svg);
+  const hasLayers = !!(run && run.mode === "layers" && run.outputs?.length > 1);
+  const hasSvg = !!(run && run.outputs?.some(o => o.is_svg));
+
+  $("btnViewCompare").style.display = hasCompare ? "" : "none";
+  $("btnViewHeatmap").style.display = hasCompare ? "" : "none";
+  $("btnViewDefringe").style.display = (out && !out.is_svg) ? "" : "none";
+  $("btnViewSbs").style.display = hasCompare ? "" : "none";
+  $("btnViewLayers").style.display = hasLayers ? "" : "none";
+  $("btnViewSvgCode").style.display = hasSvg ? "" : "none";
+  const hasEditBase = (state.mode === "edit" && state.inputs.length > 0);
+  $("btnViewObjects").style.display = hasEditBase ? "" : "none";
+  $("btnViewMask").style.display = hasEditBase ? "" : "none";
+
+  const canZoom = !!(run && ["single", "compare", "heatmap", "defringe", "sidebyside", "layers"].includes(state.viewMode));
+  $("zoomControls").style.display = canZoom ? "" : "none";
+  $("zoomResetBtn").textContent = `${Math.round(state.zoom * 100)}%`;
+
+  for (const b of document.querySelectorAll("#viewModeButtons button[data-view]")) {
+    b.classList.toggle("active", b.dataset.view === state.viewMode);
+  }
+
+  const canSend = !!(out && !out.is_svg);
+  $("btnContinueTurn").style.display = (run && run.interaction_id) ? "" : "none";
+  $("btnSendEdit").style.display = canSend ? "" : "none";
+  $("btnSendLayers").style.display = canSend ? "" : "none";
+  $("btnSendUpscale").style.display = canSend ? "" : "none";
+  $("btnSendPerceive").style.display = canSend ? "" : "none";
+
+  const dl = $("btnDownload");
+  if (out) {
+    dl.style.display = "";
+    dl.href = out.url;
+    dl.download = out.name;
+  } else {
+    dl.style.display = "none";
+  }
+}
+
+async function renderStage() {
+  renderToolbar();
+  const container = $("stageContent");
+
+  if (state.viewMode === "mask") {
+    renderMaskPainter(container);
+    return;
+  }
+
+  if (state.viewMode === "objects") {
+    renderObjectSelector(container);
+    return;
+  }
+
+  const run = state.currentRun;
+  if (!run) return;
+  const out = activeOutput();
+  const cbClass = state.checkerboard ? "checkerboard" : "";
+
+  let html = "";
+
+  // Output switcher if multiple outputs (e.g. svg + preview, or batch upscale)
+  if (run.outputs.length > 1 && state.viewMode !== "layers") {
+    html += `<div class="output-strip">`;
+    run.outputs.forEach((o, i) => {
+      const active = i === state.selectedOutputIdx ? "active" : "";
+      html += `<div class="output-pill ${active}" data-out-idx="${i}">
+        <img src="${o.url}" alt="" />
+        <span>${escapeHtml(o.name)}</span>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  if (state.viewMode === "compare" && run.inputs?.length && out && !out.is_svg) {
+    const beforeUrl = run.inputs[0].url;
+    html += `
+      <div class="zoom-viewport" id="zoomViewport"><div class="zoom-inner" id="zoomInner">
+        <div class="compare-wrap ${cbClass}" id="compareWrap">
+          <img class="base-img" src="${beforeUrl}" alt="Vorher" />
+          <div class="compare-after" id="compareAfter" style="clip-path: inset(0 0 0 50%);">
+            <img src="${out.url}" alt="Nachher" />
+          </div>
+          <div class="compare-divider" id="compareDivider" style="left:50%;"></div>
+          <div class="compare-handle" id="compareHandle" style="left:50%;">↔</div>
+          <span class="compare-tag left">Vorher</span>
+          <span class="compare-tag right">Nachher (${escapeHtml(run.mode)})</span>
+          <input class="compare-range" id="compareRange" type="range" min="0" max="100" value="50" />
+        </div>
+      </div></div>
+    `;
+  } else if (state.viewMode === "heatmap" && run.inputs?.length && out && !out.is_svg) {
+    const hm = state.heatmap;
+    html += `
+      <div class="heatmap-controls">
+        <label>Ansicht
+          <select id="hmOverlay">
+            <option value="after" ${hm.overlay === "after" ? "selected" : ""}>Über Nachher</option>
+            <option value="before" ${hm.overlay === "before" ? "selected" : ""}>Über Vorher</option>
+            <option value="pure" ${hm.overlay === "pure" ? "selected" : ""}>Reine Heatmap</option>
+          </select>
+        </label>
+        <label>Kanal
+          <select id="hmChannel">
+            <option value="rgba" ${hm.channel === "rgba" ? "selected" : ""}>RGB + Alpha</option>
+            <option value="rgb" ${hm.channel === "rgb" ? "selected" : ""}>Nur RGB</option>
+            <option value="alpha" ${hm.channel === "alpha" ? "selected" : ""}>Nur Alpha</option>
+          </select>
+        </label>
+        <label>Verstärkung
+          <input type="range" id="hmGain" min="1" max="20" step="0.5" value="${hm.gain}" />
+          <span id="hmGainVal">${hm.gain}×</span>
+        </label>
+        <label>Deckkraft
+          <input type="range" id="hmOpacity" min="15" max="100" value="${Math.round(hm.opacity * 100)}" />
+          <span id="hmOpacityVal">${Math.round(hm.opacity * 100)}%</span>
+        </label>
+        <label>Schwelle
+          <input type="range" id="hmThresh" min="0" max="25" value="${hm.threshold}" />
+          <span id="hmThreshVal">${hm.threshold}</span>
+        </label>
+      </div>
+      <div class="zoom-viewport" id="zoomViewport"><div class="zoom-inner" id="zoomInner">
+        <canvas class="heatmap-canvas ${cbClass}" id="heatmapCanvas"></canvas>
+      </div></div>
+      <div class="heatmap-stats">
+        <div class="heatmap-legend">
+          <span>0%</span><span class="heatmap-bar"></span><span>100%</span>
+        </div>
+        <div id="hmSummary">Berechne Pixel-Unterschiede…</div>
+        <div id="hmHover" style="font-family:var(--mono);font-size:11px;color:var(--accent);">Maus über Bild bewegen für Pixel-Delta</div>
+      </div>
+    `;
+  } else if (state.viewMode === "defringe" && out && !out.is_svg) {
+    const df = state.defringe;
+    const bgStyle = df.bg === "dark" ? "background:#18181b;" : df.bg === "black" ? "background:#000;" : df.bg === "white" ? "background:#fff;" : "";
+    const bgCls = df.bg === "checker" ? "checkerboard" : "";
+    html += `
+      <div class="heatmap-controls">
+        <label>White-Defringe
+          <input type="range" id="dfStrength" min="0" max="100" value="${df.strength}" />
+          <span id="dfStrengthVal">${df.strength}%</span>
+        </label>
+        <label title="Zieht Innenfarbe in helle Rand-/Ecken-Pixel (hilft bei spitzen V-Ecken ohne harte Alpha-Kante)">Farb-Nachziehen
+          <input type="range" id="dfPull" min="0" max="100" value="${df.colorPull}" />
+          <span id="dfPullVal">${df.colorPull}%</span>
+        </label>
+        <label title="Optionaler Alpha-Choke (Standard 0 = weiche Original-Kante behalten)">Choke
+          <select id="dfChoke">
+            <option value="0" ${df.choke === 0 ? "selected" : ""}>0 px (Weich)</option>
+            <option value="1" ${df.choke === 1 ? "selected" : ""}>1 px</option>
+            <option value="2" ${df.choke === 2 ? "selected" : ""}>2 px</option>
+          </select>
+        </label>
+        <label>Hintergrund
+          <select id="dfBg">
+            <option value="dark" ${df.bg === "dark" ? "selected" : ""}>Dunkel (#18181b)</option>
+            <option value="black" ${df.bg === "black" ? "selected" : ""}>Schwarz</option>
+            <option value="checker" ${df.bg === "checker" ? "selected" : ""}>Schachbrett</option>
+            <option value="white" ${df.bg === "white" ? "selected" : ""}>Weiß</option>
+          </select>
+        </label>
+        <button class="btn sm" id="dfHoldOrig" title="Gedrückt halten für unverändertes Original">👁️ Original halten</button>
+        <button class="btn sm active" id="dfDownloadBtn">⬇ Bereinigtes PNG</button>
+      </div>
+      <div class="zoom-viewport" id="zoomViewport"><div class="zoom-inner" id="zoomInner">
+        <canvas class="heatmap-canvas ${bgCls}" id="defringeCanvas" style="${bgStyle}"></canvas>
+      </div></div>
+      <div class="heatmap-stats">
+        <div><strong>Live Kanten-Defringe</strong> (lokal im Browser, kein API-Aufruf • Zoom mit Mausrad)</div>
+        <div id="dfInfo" style="font-family:var(--mono);font-size:11px;">Berechne…</div>
+      </div>
+    `;
+  } else if (state.viewMode === "sidebyside" && run.inputs?.length && out) {
+    html += `
+      <div class="zoom-viewport" id="zoomViewport"><div class="zoom-inner" id="zoomInner" style="width:100%;max-width:1200px;">
+        <div class="side-by-side">
+          <div class="sbs-col">
+            <span class="cap">Vorher: ${escapeHtml(run.inputs[0].name)} (${run.inputs[0].width || "?"}×${run.inputs[0].height || "?"})</span>
+            <div class="${cbClass}" style="border-radius:6px;overflow:hidden;"><img src="${run.inputs[0].url}" /></div>
+          </div>
+          <div class="sbs-col">
+            <span class="cap">Nachher: ${escapeHtml(out.name)} (${out.width || "?"}×${out.height || "?"})</span>
+            <div class="${cbClass}" style="border-radius:6px;overflow:hidden;"><img src="${out.url}" /></div>
+          </div>
+        </div>
+      </div></div>
+    `;
+  } else if (state.viewMode === "layers" && run.outputs.length > 1) {
+    html += `<div class="layers-viewer">
+      <div class="zoom-viewport" id="zoomViewport"><div class="zoom-inner" id="zoomInner" style="width:100%;">
+        <div class="layers-canvas ${cbClass}" id="layersCanvas">
+          ${run.outputs.map((o, i) => {
+            const st = state.layerState[i] || { visible: true, opacity: 1 };
+            const cls = i === 0 ? "layer-base" : "layer-overlay";
+            const disp = st.visible ? "" : "display:none;";
+            return `<img class="${cls}" data-layer-img="${i}" src="${o.url}" style="opacity:${st.opacity};${disp}" />`;
+          }).join("")}
+        </div>
+      </div></div>
+      <div class="layers-list">
+        <div style="font-weight:700;font-size:12px;color:var(--muted);text-transform:uppercase;">Layer-Stapel (${run.outputs.length})</div>
+        ${run.outputs.map((o, i) => {
+          const st = state.layerState[i] || { visible: true, opacity: 1 };
+          const label = i === 0 ? "Layer 00 (Hintergrund)" : `Layer ${String(i).padStart(2, "0")}`;
+          return `
+            <div class="layer-row">
+              <div class="layer-row-top">
+                <input type="checkbox" data-layer-vis="${i}" ${st.visible ? "checked" : ""} />
+                <img class="checkerboard" src="${o.url}" />
+                <span title="${escapeHtml(o.name)}">${label}</span>
+                <a class="btn sm" href="${o.url}" download="${escapeHtml(o.name)}">⬇</a>
+              </div>
+              <input type="range" min="0" max="100" value="${Math.round(st.opacity * 100)}" data-layer-op="${i}" />
+            </div>
+          `;
+        }).join("")}
+      </div>
+    </div>`;
+  } else if (state.viewMode === "svgcode") {
+    const svgFile = run.outputs.find(o => o.is_svg);
+    if (svgFile) {
+      const code = await (await fetch(svgFile.url)).text();
+      html += `
+        <div style="width:100%;max-width:960px;display:flex;justify-content:space-between;align-items:center;">
+          <strong>${escapeHtml(svgFile.name)}</strong>
+          <div style="display:flex;gap:6px;">
+            <button class="btn sm" id="copySvgBtn">Code kopieren</button>
+            <a class="btn sm" href="${svgFile.url}" download="${escapeHtml(svgFile.name)}">⬇ .svg herunterladen</a>
+          </div>
+        </div>
+        <pre class="code-view" id="svgCodePre">${escapeHtml(code)}</pre>
+      `;
+    }
+  } else if (out) {
+    html += `
+      <div class="zoom-viewport" id="zoomViewport"><div class="zoom-inner" id="zoomInner">
+        <div class="media-frame ${cbClass}">
+          <img src="${out.url}" alt="${escapeHtml(out.name)}" />
+        </div>
+      </div></div>
+    `;
+  }
+
+  // Metadata + Model Notes + Transparent Studio Post-Processing Badges
+  const dims = out?.width ? `${out.width}×${out.height}px • ` : "";
+  const kb = out ? `${(out.size_bytes / 1024).toFixed(1)} KB` : "";
+  const u = run.usage;
+  const costStr = u ? ` • 💰 ${formatMoney(u.cost_usd)} (${(u.total_tokens || 0).toLocaleString("de-DE")} tok)` : "";
+  const pp = Array.isArray(run.postprocess) ? run.postprocess : [];
+  const ppHtml = pp.length
+    ? `<div class="fx-badges">${pp.map(s => `<span class="fx-badge">⚙️ ${escapeHtml(s)}</span>`).join("")}</div>`
+    : `<div class="fx-badges"><span class="fx-badge raw">⚡ Roh-Output (keine lokale Nachbearbeitung)</span></div>`;
+  const promptText = (run.params?.prompt || "").trim();
+  const promptHtml = promptText
+    ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;gap:10px;align-items:flex-start;justify-content:space-between;">
+         <div style="color:var(--text);white-space:pre-wrap;flex:1;line-height:1.4;"><strong style="color:var(--muted);font-size:11px;text-transform:uppercase;">Prompt:</strong> ${escapeHtml(promptText)}</div>
+         <div style="display:flex;gap:5px;flex-shrink:0;">
+           <button class="btn sm" type="button" id="copyPromptBtn" title="Prompt kopieren">📋 Kopieren</button>
+           <button class="btn sm active" type="button" id="reuseRunBtn" title="Prompt, Einstellungen & Referenzbilder links laden">↩ Laden</button>
+         </div>
+       </div>`
+    : `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;">
+         <button class="btn sm active" type="button" id="reuseRunBtn" title="Einstellungen & Referenzbilder links laden">↩ Einstellungen laden</button>
+       </div>`;
+  html += `
+    <div class="notes-bar">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;">
+        <div><strong>${escapeHtml(run.mode.toUpperCase())}</strong> • ${dims}${kb} • ⏱ ${run.elapsed_sec}s${costStr}</div>
+        <div style="font-family:var(--mono);font-size:11px;">ID: ${escapeHtml(run.interaction_id || "-")}</div>
+      </div>
+      ${ppHtml}
+      ${promptHtml}
+      ${run.thoughts?.length ? `<details class="advanced" style="margin-top:8px"><summary>🧠 Thought-Summary (${run.thoughts.length}) <span>▾</span></summary><div style="color:var(--text);white-space:pre-wrap;font-size:12px;line-height:1.45;">${escapeHtml(run.thoughts.join("\n\n"))}</div></details>` : ""}
+      ${run.texts?.length ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);color:var(--text);white-space:pre-wrap;">${escapeHtml(run.texts.join("\n\n"))}</div>` : ""}
+    </div>
+  `;
+
+  container.innerHTML = html;
+
+  // Bind dynamic events
+  container.querySelectorAll(".output-pill").forEach(pill => {
+    pill.addEventListener("click", () => {
+      state.selectedOutputIdx = Number(pill.dataset.outIdx);
+      renderStage();
+    });
+  });
+
+  const range = $("compareRange");
+  if (range) {
+    range.addEventListener("input", () => {
+      const v = Number(range.value);
+      $("compareAfter").style.clipPath = `inset(0 0 0 ${v}%)`;
+      $("compareDivider").style.left = `${v}%`;
+      $("compareHandle").style.left = `${v}%`;
+    });
+  }
+
+  container.querySelectorAll("[data-layer-vis]").forEach(cb => {
+    cb.addEventListener("change", () => {
+      const idx = Number(cb.dataset.layerVis);
+      state.layerState[idx].visible = cb.checked;
+      const img = container.querySelector(`[data-layer-img="${idx}"]`);
+      if (img) img.style.display = cb.checked ? "" : "none";
+    });
+  });
+  container.querySelectorAll("[data-layer-op]").forEach(sl => {
+    sl.addEventListener("input", () => {
+      const idx = Number(sl.dataset.layerOp);
+      const val = Number(sl.value) / 100;
+      state.layerState[idx].opacity = val;
+      const img = container.querySelector(`[data-layer-img="${idx}"]`);
+      if (img) img.style.opacity = String(val);
+    });
+  });
+
+  const copySvg = $("copySvgBtn");
+  if (copySvg) {
+    copySvg.addEventListener("click", () => {
+      navigator.clipboard.writeText($("svgCodePre").textContent);
+      copySvg.textContent = "✓ Kopiert";
+      setTimeout(() => copySvg.textContent = "Code kopieren", 1400);
+    });
+  }
+
+  const copyPromptBtn = $("copyPromptBtn");
+  if (copyPromptBtn) {
+    copyPromptBtn.addEventListener("click", () => {
+      navigator.clipboard.writeText(run.params?.prompt || "");
+      copyPromptBtn.textContent = "✓ Kopiert";
+      setTimeout(() => copyPromptBtn.textContent = "📋 Kopieren", 1400);
+    });
+  }
+
+  const reuseRunBtn = $("reuseRunBtn");
+  if (reuseRunBtn) {
+    reuseRunBtn.addEventListener("click", () => loadRunIntoControls(run));
+  }
+
+  bindZoomViewport();
+
+  if (state.viewMode === "heatmap" && run.inputs?.length && out && !out.is_svg) {
+    initHeatmapView(run.inputs[0].url, out.url);
+  }
+  if (state.viewMode === "defringe" && out && !out.is_svg) {
+    initDefringeView(out.url, out.name);
+  }
+}
+
+/* Zoom & Pan */
+function setZoom(z) {
+  state.zoom = Math.max(0.25, Math.min(10, z));
+  if (state.zoom <= 1) { state.panX = 0; state.panY = 0; }
+  applyZoomTransform();
+}
+
+function resetZoom() {
+  state.zoom = 1; state.panX = 0; state.panY = 0;
+  applyZoomTransform();
+}
+
+function applyZoomTransform() {
+  const inner = $("zoomInner");
+  const vp = $("zoomViewport");
+  if (inner) {
+    inner.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+  }
+  if (vp) {
+    vp.classList.toggle("can-pan", state.zoom > 1);
+  }
+  if ($("zoomResetBtn")) {
+    $("zoomResetBtn").textContent = `${Math.round(state.zoom * 100)}%`;
+  }
+}
+
+function bindZoomViewport() {
+  const vp = $("zoomViewport");
+  if (!vp) return;
+  applyZoomTransform();
+
+  vp.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+    setZoom(state.zoom * factor);
+  }, { passive: false });
+
+  vp.addEventListener("dblclick", (e) => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+    setZoom(state.zoom > 1.2 ? 1 : 2.5);
+  });
+
+  let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  vp.addEventListener("pointerdown", (e) => {
+    if (state.zoom <= 1) return;
+    // Allow compare slider to work on normal left-drag; use Shift+Drag or Middle-Click to pan in compare mode
+    const isRange = e.target.tagName === "INPUT" && e.target.type === "range";
+    if (isRange && !e.shiftKey && e.button !== 1) return;
+    if (e.button !== 0 && e.button !== 1) return;
+    dragging = true;
+    sx = e.clientX; sy = e.clientY; ox = state.panX; oy = state.panY;
+    vp.classList.add("panning");
+    vp.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  vp.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    state.panX = ox + (e.clientX - sx);
+    state.panY = oy + (e.clientY - sy);
+    applyZoomTransform();
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    vp.classList.remove("panning");
+  };
+  vp.addEventListener("pointerup", endDrag);
+  vp.addEventListener("pointercancel", endDrag);
+}
+
+/* Pixel-Difference Heatmap */
+function loadImageEl(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+// Inferno-inspired colormap (t in [0..1]) -> [r, g, b]
+function infernoColor(t) {
+  const stops = [
+    [0.00,  11,  13,  31],
+    [0.22,  59,  15, 112],
+    [0.42, 140,  41, 129],
+    [0.62, 222,  73, 104],
+    [0.82, 254, 159, 109],
+    [1.00, 252, 253, 191],
+  ];
+  const clamped = Math.max(0, Math.min(1, t));
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [t0, r0, g0, b0] = stops[i];
+    const [t1, r1, g1, b1] = stops[i + 1];
+    if (clamped <= t1) {
+      const f = (clamped - t0) / Math.max(t1 - t0, 1e-6);
+      return [
+        Math.round(r0 + (r1 - r0) * f),
+        Math.round(g0 + (g1 - g0) * f),
+        Math.round(b0 + (b1 - b0) * f),
+      ];
+    }
+  }
+  return [252, 253, 191];
+}
+
+async function initHeatmapView(beforeUrl, afterUrl) {
+  const hm = state.heatmap;
+  const key = `${beforeUrl}|${afterUrl}`;
+  try {
+    if (hm.cacheKey !== key) {
+      const [origImg, outImg] = await Promise.all([loadImageEl(beforeUrl), loadImageEl(afterUrl)]);
+      // Cap analysis resolution at 1600px on the longest side for snappy interactive sliders
+      const maxDim = 1600;
+      const natW = outImg.naturalWidth || origImg.naturalWidth;
+      const natH = outImg.naturalHeight || origImg.naturalHeight;
+      const scale = Math.min(1, maxDim / Math.max(natW, natH));
+      const w = Math.max(1, Math.round(natW * scale));
+      const h = Math.max(1, Math.round(natH * scale));
+
+      const c1 = document.createElement("canvas");
+      c1.width = w; c1.height = h;
+      c1.getContext("2d").drawImage(origImg, 0, 0, w, h);
+
+      const c2 = document.createElement("canvas");
+      c2.width = w; c2.height = h;
+      c2.getContext("2d").drawImage(outImg, 0, 0, w, h);
+
+      hm.origData = c1.getContext("2d").getImageData(0, 0, w, h).data;
+      hm.outData = c2.getContext("2d").getImageData(0, 0, w, h).data;
+      hm.w = w; hm.h = h; hm.cacheKey = key;
+    }
+
+    const bind = (id, fn) => { const el = $(id); if (el) el.addEventListener("input", fn); };
+    bind("hmOverlay", (e) => { hm.overlay = e.target.value; drawHeatmap(); });
+    bind("hmChannel", (e) => { hm.channel = e.target.value; drawHeatmap(); });
+    bind("hmGain", (e) => { hm.gain = Number(e.target.value); $("hmGainVal").textContent = `${hm.gain}×`; drawHeatmap(); });
+    bind("hmOpacity", (e) => { hm.opacity = Number(e.target.value) / 100; $("hmOpacityVal").textContent = `${e.target.value}%`; drawHeatmap(); });
+    bind("hmThresh", (e) => { hm.threshold = Number(e.target.value); $("hmThreshVal").textContent = String(hm.threshold); drawHeatmap(); });
+
+    const canvas = $("heatmapCanvas");
+    if (canvas) {
+      canvas.addEventListener("pointermove", (e) => {
+        if (!hm.origData || !hm.outData) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = Math.floor((e.clientX - rect.left) * (hm.w / rect.width));
+        const y = Math.floor((e.clientY - rect.top) * (hm.h / rect.height));
+        if (x < 0 || y < 0 || x >= hm.w || y >= hm.h) return;
+        const i = (y * hm.w + x) * 4;
+        const dr = Math.abs(hm.outData[i] - hm.origData[i]);
+        const dg = Math.abs(hm.outData[i + 1] - hm.origData[i + 1]);
+        const db = Math.abs(hm.outData[i + 2] - hm.origData[i + 2]);
+        const da = Math.abs(hm.outData[i + 3] - hm.origData[i + 3]);
+        const rgbMag = Math.sqrt((dr * dr + dg * dg + db * db) / 3);
+        const pct = ((Math.max(rgbMag, da) / 255) * 100).toFixed(1);
+        const hoverEl = $("hmHover");
+        if (hoverEl) hoverEl.textContent = `(${x}, ${y}) ΔR:${dr} ΔG:${dg} ΔB:${db} ΔA:${da} • ${pct}%`;
+      });
+    }
+
+    drawHeatmap();
+  } catch (err) {
+    const sum = $("hmSummary");
+    if (sum) sum.textContent = `Fehler beim Berechnen: ${err}`;
+  }
+}
+
+function drawHeatmap() {
+  const hm = state.heatmap;
+  const canvas = $("heatmapCanvas");
+  if (!canvas || !hm.origData || !hm.outData) return;
+  canvas.width = hm.w;
+  canvas.height = hm.h;
+  const ctx = canvas.getContext("2d");
+  const outImgData = ctx.createImageData(hm.w, hm.h);
+  const dst = outImgData.data;
+  const a1 = hm.origData;
+  const a2 = hm.outData;
+  const totalPx = hm.w * hm.h;
+  const gain = hm.gain;
+  const op = hm.opacity;
+  const thresh = hm.threshold;
+
+  let changedCount = 0;
+  let sumDelta = 0;
+  let maxDelta = 0;
+
+  for (let p = 0; p < totalPx; p++) {
+    const i = p * 4;
+    const dr = Math.abs(a2[i] - a1[i]);
+    const dg = Math.abs(a2[i + 1] - a1[i + 1]);
+    const db = Math.abs(a2[i + 2] - a1[i + 2]);
+    const da = Math.abs(a2[i + 3] - a1[i + 3]);
+
+    let mag = 0;
+    if (hm.channel === "rgb") {
+      mag = Math.sqrt((dr * dr + dg * dg + db * db) / 3);
+    } else if (hm.channel === "alpha") {
+      mag = da;
+    } else {
+      mag = Math.max(Math.sqrt((dr * dr + dg * dg + db * db) / 3), da);
+    }
+
+    if (mag > maxDelta) maxDelta = mag;
+    sumDelta += mag;
+
+    const changed = mag > thresh;
+    if (changed) changedCount++;
+
+    const norm = Math.min(1, (mag / 255) * gain);
+    const [hr, hg, hb] = infernoColor(norm);
+
+    if (hm.overlay === "pure") {
+      if (!changed) {
+        dst[i] = 11; dst[i + 1] = 13; dst[i + 2] = 31; dst[i + 3] = 255;
+      } else {
+        dst[i] = hr; dst[i + 1] = hg; dst[i + 2] = hb; dst[i + 3] = 255;
+      }
+    } else {
+      const base = hm.overlay === "before" ? a1 : a2;
+      const br = base[i], bg = base[i + 1], bb = base[i + 2], ba = base[i + 3];
+      if (!changed) {
+        dst[i] = br; dst[i + 1] = bg; dst[i + 2] = bb; dst[i + 3] = ba;
+      } else {
+        const blend = op * Math.min(1, 0.25 + norm * 0.85);
+        dst[i] = Math.round(br * (1 - blend) + hr * blend);
+        dst[i + 1] = Math.round(bg * (1 - blend) + hg * blend);
+        dst[i + 2] = Math.round(bb * (1 - blend) + hb * blend);
+        dst[i + 3] = Math.max(ba, Math.round(255 * blend));
+      }
+    }
+  }
+
+  ctx.putImageData(outImgData, 0, 0);
+
+  const sumEl = $("hmSummary");
+  if (sumEl) {
+    const pctChanged = ((changedCount / totalPx) * 100).toFixed(2);
+    const meanPct = (((sumDelta / totalPx) / 255) * 100).toFixed(2);
+    const maxPct = ((maxDelta / 255) * 100).toFixed(1);
+    sumEl.innerHTML = `<strong>Geändert:</strong> ${pctChanged}% • <strong>Ø Delta:</strong> ${meanPct}% • <strong>Max:</strong> ${maxPct}%`;
+  }
+}
+
+/* Live Edge Defringe & Inward Color Pull (client-side, zero API cost) */
+async function initDefringeView(imgUrl, imgName) {
+  const df = state.defringe;
+  try {
+    if (df.cacheKey !== imgUrl) {
+      const img = await loadImageEl(imgUrl);
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      df.srcData = ctx.getImageData(0, 0, w, h).data;
+      df.w = w; df.h = h; df.cacheKey = imgUrl;
+    }
+
+    const bind = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+    bind("dfStrength", "input", (e) => { df.strength = Number(e.target.value); $("dfStrengthVal").textContent = `${df.strength}%`; drawDefringe(); });
+    bind("dfPull", "input", (e) => { df.colorPull = Number(e.target.value); $("dfPullVal").textContent = `${df.colorPull}%`; drawDefringe(); });
+    bind("dfChoke", "change", (e) => { df.choke = Number(e.target.value); drawDefringe(); });
+    bind("dfBg", "change", (e) => {
+      df.bg = e.target.value;
+      const cv = $("defringeCanvas");
+      if (cv) {
+        cv.classList.toggle("checkerboard", df.bg === "checker");
+        cv.style.background = df.bg === "dark" ? "#18181b" : df.bg === "black" ? "#000" : df.bg === "white" ? "#fff" : "";
+      }
+    });
+
+    const holdBtn = $("dfHoldOrig");
+    if (holdBtn) {
+      const setOrig = (v) => { df.showOrig = v; holdBtn.classList.toggle("active", v); drawDefringe(); };
+      holdBtn.addEventListener("pointerdown", () => setOrig(true));
+      holdBtn.addEventListener("pointerup", () => setOrig(false));
+      holdBtn.addEventListener("pointerleave", () => { if (df.showOrig) setOrig(false); });
+    }
+
+    const dlBtn = $("dfDownloadBtn");
+    if (dlBtn) {
+      dlBtn.addEventListener("click", () => {
+        const cv = $("defringeCanvas");
+        if (!cv) return;
+        const a = document.createElement("a");
+        const stem = (imgName || "image.png").replace(/\.[^.]+$/, "");
+        a.download = `${stem}_defringed.png`;
+        a.href = cv.toDataURL("image/png");
+        a.click();
+      });
+    }
+
+    drawDefringe();
+  } catch (err) {
+    const info = $("dfInfo");
+    if (info) info.textContent = `Fehler: ${err}`;
+  }
+}
+
+function drawDefringe() {
+  const df = state.defringe;
+  const canvas = $("defringeCanvas");
+  if (!canvas || !df.srcData) return;
+  const w = df.w, h = df.h;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const out = ctx.createImageData(w, h);
+  const dst = out.data;
+  const src = df.srcData;
+
+  if (df.showOrig) {
+    dst.set(src);
+    ctx.putImageData(out, 0, 0);
+    if ($("dfInfo")) $("dfInfo").textContent = "Ansicht: Unverändertes Original";
+    return;
+  }
+
+  const strength = df.strength / 100;
+  const pull = df.colorPull / 100;
+  const choke = df.choke;
+  const floor = df.alphaFloor;
+  let fixedCount = 0;
+
+  // Step 1: White-matte un-premultiply + inward RGB pull for semi-transparent edge pixels
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      let r = src[i], g = src[i + 1], b = src[i + 2], a = src[i + 3];
+
+      if (a > 0 && a < 250) {
+        if (a < floor) {
+          a = 0;
+        } else {
+          fixedCount++;
+          if (strength > 0) {
+            const inv = (255 - a) * 255;
+            const ur = Math.max(0, Math.min(255, Math.round((r * 255 - inv) / a)));
+            const ug = Math.max(0, Math.min(255, Math.round((g * 255 - inv) / a)));
+            const ub = Math.max(0, Math.min(255, Math.round((b * 255 - inv) / a)));
+            r = Math.round(r * (1 - strength) + ur * strength);
+            g = Math.round(g * (1 - strength) + ug * strength);
+            b = Math.round(b * (1 - strength) + ub * strength);
+          }
+          // Inward color pull: sample nearby opaque interior pixels (radius 2) to clean bright V-corner pockets
+          if (pull > 0) {
+            let sr = 0, sg = 0, sb = 0, cnt = 0;
+            for (let dy = -2; dy <= 2; dy++) {
+              const ny = y + dy;
+              if (ny < 0 || ny >= h) continue;
+              for (let dx = -2; dx <= 2; dx++) {
+                const nx = x + dx;
+                if (nx < 0 || nx >= w) continue;
+                const ni = (ny * w + nx) * 4;
+                if (src[ni + 3] >= 245) {
+                  sr += src[ni]; sg += src[ni + 1]; sb += src[ni + 2]; cnt++;
+                }
+              }
+            }
+            if (cnt > 0) {
+              const ir = sr / cnt, ig = sg / cnt, ib = sb / cnt;
+              // Stronger pull when pixel is brighter than its interior neighbor (white fringe)
+              const lumDiff = ((r + g + b) - (ir + ig + ib)) / 765;
+              const wPull = lumDiff > 0 ? Math.min(1, pull * (0.4 + lumDiff * 2.2)) : pull * 0.25;
+              r = Math.round(r * (1 - wPull) + ir * wPull);
+              g = Math.round(g * (1 - wPull) + ig * wPull);
+              b = Math.round(b * (1 - wPull) + ib * wPull);
+            }
+          }
+        }
+      }
+      dst[i] = r; dst[i + 1] = g; dst[i + 2] = b; dst[i + 3] = a;
+    }
+  }
+
+  // Step 2: Optional alpha choke (minimum filter on alpha only, 1-2px)
+  if (choke > 0) {
+    const alphaCopy = new Uint8Array(w * h);
+    for (let p = 0; p < w * h; p++) alphaCopy[p] = dst[p * 4 + 3];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let minA = 255;
+        for (let dy = -choke; dy <= choke; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= h) { minA = 0; continue; }
+          for (let dx = -choke; dx <= choke; dx++) {
+            const nx = x + dx;
+            if (nx < 0 || nx >= w) { minA = 0; continue; }
+            const av = alphaCopy[ny * w + nx];
+            if (av < minA) minA = av;
+          }
+        }
+        dst[(y * w + x) * 4 + 3] = minA;
+      }
+    }
+  }
+
+  ctx.putImageData(out, 0, 0);
+  if ($("dfInfo")) {
+    $("dfInfo").textContent = `${w}×${h}px • ${fixedCount.toLocaleString("de-DE")} Kantenpixel bereinigt • Choke: ${choke}px`;
+  }
+}
+
+/* Interactive Object Detection & Soft-Mask Selector (RGBA-native) */
+async function detectObjectsOnBase() {
+  if (!state.inputs.length) {
+    alert("Bitte lade zuerst ein Basisbild für den Edit-Modus.");
+    return;
+  }
+  const base = state.inputs[0];
+  const overlay = $("loadingOverlay");
+  const timerEl = $("loadingTimer");
+  $("loadingTitle").textContent = "Erkenne Objekte im Bild (Gemini Vision)…";
+  overlay.classList.add("show");
+  const t0 = performance.now();
+  const timer = setInterval(() => {
+    timerEl.textContent = `${((performance.now() - t0) / 1000).toFixed(1)} s`;
+  }, 100);
+
+  try {
+    const res = await fetch("/api/detect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        image: base.existing_url ? { name: base.name, existing_url: base.existing_url } : { name: base.name, data_url: base.data_url },
+        api_key: $("apiKeyInput").value.trim() || null,
+      }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      showError(data.error || "Objekterkennung fehlgeschlagen");
+      return;
+    }
+    state.detectedBoxes = data.boxes || [];
+    state.selectedBoxIds.clear();
+    state.mask = null;
+    state.viewMode = "objects";
+    updateMaskStatus();
+    renderStage();
+    await loadBilling();
+  } catch (err) {
+    showError(String(err));
+  } finally {
+    clearInterval(timer);
+    overlay.classList.remove("show");
+  }
+}
+
+function renderObjectSelector(container) {
+  if (!state.inputs.length) {
+    container.innerHTML = `<div class="empty-state"><h2>Kein Basisbild</h2><p>Lade zuerst links ein Basisbild hoch, um Objekte zu erkennen oder einzurahmen.</p></div>`;
+    return;
+  }
+  const cbClass = state.checkerboard ? "checkerboard" : "";
+  const selectedCount = getSelectedSoftBoxes().length;
+
+  container.innerHTML = `
+    <div class="obj-editor">
+      <div class="mask-controls">
+        <button class="btn sm active" id="objDetectAgainBtn">🎯 Objekte automatisch erkennen</button>
+        <button class="btn sm" id="objClearSelBtn" ${selectedCount ? "" : "disabled"}>Auswahl aufheben (${selectedCount})</button>
+        <span style="font-size:12px;color:var(--ok);">✨ Soft-Mask (RGBA-nativ – kein weißer Rand)</span>
+      </div>
+      <div class="obj-stage ${cbClass}" id="objStage">
+        <img src="${state.inputs[0].preview_url}" id="objBaseImg" alt="Basisbild" />
+      </div>
+      <div class="obj-chips" id="objChips"></div>
+      <div style="font-size:12px;color:var(--muted);">Klicke erkannte Rahmen an (Mehrfachauswahl möglich) oder <strong>ziehe mit der Maus einen eigenen Rahmen</strong> direkt auf dem Bild.</div>
+    </div>
+  `;
+
+  const stage = $("objStage");
+  const chips = $("objChips");
+
+  const renderBoxes = () => {
+    stage.querySelectorAll(".obj-box").forEach(n => n.remove());
+    chips.innerHTML = "";
+    state.detectedBoxes.forEach((b) => {
+      const [ymin, xmin, ymax, xmax] = b.box_2d;
+      const isSel = state.selectedBoxIds.has(b.id);
+
+      const boxEl = document.createElement("div");
+      boxEl.className = "obj-box" + (isSel ? " selected" : "");
+      boxEl.style.top = `${ymin / 10}%`;
+      boxEl.style.left = `${xmin / 10}%`;
+      boxEl.style.height = `${(ymax - ymin) / 10}%`;
+      boxEl.style.width = `${(xmax - xmin) / 10}%`;
+      boxEl.innerHTML = `<span class="obj-box-label">${isSel ? "✓ " : ""}${escapeHtml(b.label)}</span>`;
+      boxEl.addEventListener("pointerdown", (e) => e.stopPropagation());
+      boxEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleBoxSelection(b.id);
+        renderBoxes();
+      });
+      stage.appendChild(boxEl);
+
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "obj-chip" + (isSel ? " selected" : "");
+      chip.textContent = (isSel ? "✓ " : "") + b.label;
+      chip.addEventListener("click", () => {
+        toggleBoxSelection(b.id);
+        renderBoxes();
+      });
+      chips.appendChild(chip);
+    });
+
+    const cnt = getSelectedSoftBoxes().length;
+    const clr = $("objClearSelBtn");
+    if (clr) {
+      clr.textContent = `Auswahl aufheben (${cnt})`;
+      clr.disabled = cnt === 0;
+    }
+    updateMaskStatus();
+    updateCliPreview();
+  };
+
+  const toggleBoxSelection = (id) => {
+    if (state.selectedBoxIds.has(id)) {
+      state.selectedBoxIds.delete(id);
+    } else {
+      state.selectedBoxIds.add(id);
+      state.mask = null; // prefer RGBA-native Soft-Mask over hard PNG mask
+    }
+  };
+
+  // Manual box drawing directly on the stage
+  let drawing = false, startX = 0, startY = 0, previewEl = null;
+  stage.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    const rect = stage.getBoundingClientRect();
+    drawing = true;
+    startX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    startY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    previewEl = document.createElement("div");
+    previewEl.className = "obj-draw-preview";
+    stage.appendChild(previewEl);
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!drawing || !previewEl) return;
+    const rect = stage.getBoundingClientRect();
+    const curX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    const curY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    const x0 = Math.min(startX, curX), y0 = Math.min(startY, curY);
+    previewEl.style.left = `${x0}px`;
+    previewEl.style.top = `${y0}px`;
+    previewEl.style.width = `${Math.abs(curX - startX)}px`;
+    previewEl.style.height = `${Math.abs(curY - startY)}px`;
+  });
+  stage.addEventListener("pointerup", (e) => {
+    if (!drawing) return;
+    drawing = false;
+    const rect = stage.getBoundingClientRect();
+    const curX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    const curY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    if (previewEl) { previewEl.remove(); previewEl = null; }
+    if (Math.abs(curX - startX) < 10 || Math.abs(curY - startY) < 10) return;
+    const xmin = Math.round((Math.min(startX, curX) / rect.width) * 1000);
+    const xmax = Math.round((Math.max(startX, curX) / rect.width) * 1000);
+    const ymin = Math.round((Math.min(startY, curY) / rect.height) * 1000);
+    const ymax = Math.round((Math.max(startY, curY) / rect.height) * 1000);
+    const customId = `custom_${Date.now()}`;
+    state.detectedBoxes.push({
+      id: customId,
+      box_2d: [ymin, xmin, ymax, xmax],
+      label: `Rahmen ${state.detectedBoxes.length + 1}`,
+    });
+    state.selectedBoxIds.add(customId);
+    state.mask = null;
+    renderBoxes();
+  });
+
+  $("objDetectAgainBtn").addEventListener("click", detectObjectsOnBase);
+  $("objClearSelBtn").addEventListener("click", () => {
+    state.selectedBoxIds.clear();
+    renderBoxes();
+  });
+
+  renderBoxes();
+}
+
+/* Interactive Mask Painter */
+function renderMaskPainter(container) {
+  if (!state.inputs.length) {
+    container.innerHTML = `<div class="empty-state"><h2>Kein Basisbild</h2><p>Lade zuerst links ein Basisbild hoch, um eine Maske darauf zu malen.</p></div>`;
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="mask-editor">
+      <div class="mask-controls">
+        <button class="btn sm ${!state.maskPainter.erase ? "active" : ""}" id="mpBrush">🖌️ Malen (Weiß = Ändern)</button>
+        <button class="btn sm ${state.maskPainter.erase ? "active" : ""}" id="mpErase">🧹 Radierer</button>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;">
+          Größe <input type="range" id="mpSize" min="6" max="160" value="${state.maskPainter.brushSize}" />
+          <span id="mpSizeVal">${state.maskPainter.brushSize}px</span>
+        </label>
+        <button class="btn sm" id="mpInvert">⇄ Invertieren</button>
+        <button class="btn sm danger" id="mpClear">Leeren</button>
+        <button class="btn sm active" id="mpApply">✓ Maske übernehmen</button>
+      </div>
+      <div class="mask-canvas-wrap">
+        <canvas id="maskDisplayCanvas"></canvas>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">Rot markierte Bereiche werden als <strong>Weiß</strong> in der binären PNG-Maske gespeichert (nur dort darf Nano Banana 3 ändern).</div>
+    </div>
+  `;
+
+  const displayCanvas = $("maskDisplayCanvas");
+  const img = new Image();
+  img.onload = () => {
+    const mp = state.maskPainter;
+    mp.baseImg = img;
+    mp.displayCanvas = displayCanvas;
+    displayCanvas.width = img.naturalWidth;
+    displayCanvas.height = img.naturalHeight;
+
+    if (!mp.maskCanvas || mp.imgW !== img.naturalWidth || mp.imgH !== img.naturalHeight) {
+      mp.imgW = img.naturalWidth;
+      mp.imgH = img.naturalHeight;
+      mp.maskCanvas = document.createElement("canvas");
+      mp.maskCanvas.width = mp.imgW;
+      mp.maskCanvas.height = mp.imgH;
+      const mctx = mp.maskCanvas.getContext("2d");
+      mctx.fillStyle = "#000000";
+      mctx.fillRect(0, 0, mp.imgW, mp.imgH);
+    }
+    redrawMaskComposite();
+  };
+  img.src = state.inputs[0].preview_url;
+
+  const getCoords = (e) => {
+    const rect = displayCanvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * (displayCanvas.width / rect.width),
+      y: (e.clientY - rect.top) * (displayCanvas.height / rect.height),
+    };
+  };
+
+  const paintAt = (e) => {
+    const mp = state.maskPainter;
+    if (!mp.maskCanvas) return;
+    const { x, y } = getCoords(e);
+    const mctx = mp.maskCanvas.getContext("2d");
+    const scale = displayCanvas.width / Math.max(displayCanvas.getBoundingClientRect().width, 1);
+    mctx.fillStyle = mp.erase ? "#000000" : "#ffffff";
+    mctx.beginPath();
+    mctx.arc(x, y, (mp.brushSize * scale) / 2, 0, Math.PI * 2);
+    mctx.fill();
+    redrawMaskComposite();
+  };
+
+  displayCanvas.addEventListener("pointerdown", (e) => {
+    state.maskPainter.drawing = true;
+    displayCanvas.setPointerCapture(e.pointerId);
+    paintAt(e);
+  });
+  displayCanvas.addEventListener("pointermove", (e) => {
+    if (state.maskPainter.drawing) paintAt(e);
+  });
+  displayCanvas.addEventListener("pointerup", () => {
+    state.maskPainter.drawing = false;
+    commitPaintedMask();
+  });
+
+  $("mpBrush").addEventListener("click", () => {
+    state.maskPainter.erase = false;
+    $("mpBrush").classList.add("active"); $("mpErase").classList.remove("active");
+  });
+  $("mpErase").addEventListener("click", () => {
+    state.maskPainter.erase = true;
+    $("mpErase").classList.add("active"); $("mpBrush").classList.remove("active");
+  });
+  $("mpSize").addEventListener("input", (e) => {
+    state.maskPainter.brushSize = Number(e.target.value);
+    $("mpSizeVal").textContent = `${state.maskPainter.brushSize}px`;
+  });
+  $("mpInvert").addEventListener("click", () => {
+    const mp = state.maskPainter;
+    const mctx = mp.maskCanvas.getContext("2d");
+    const id = mctx.getImageData(0, 0, mp.imgW, mp.imgH);
+    const d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = d[i] > 127 ? 0 : 255;
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+    }
+    mctx.putImageData(id, 0, 0);
+    redrawMaskComposite();
+    commitPaintedMask();
+  });
+  $("mpClear").addEventListener("click", () => {
+    const mp = state.maskPainter;
+    const mctx = mp.maskCanvas.getContext("2d");
+    mctx.fillStyle = "#000000";
+    mctx.fillRect(0, 0, mp.imgW, mp.imgH);
+    redrawMaskComposite();
+    clearMask();
+    updateCliPreview();
+  });
+  $("mpApply").addEventListener("click", () => {
+    commitPaintedMask();
+    $("mpApply").textContent = "✓ Übernommen!";
+    setTimeout(() => { if ($("mpApply")) $("mpApply").textContent = "✓ Maske übernehmen"; }, 1200);
+  });
+}
+
+function redrawMaskComposite() {
+  const mp = state.maskPainter;
+  if (!mp.displayCanvas || !mp.baseImg || !mp.maskCanvas) return;
+  const ctx = mp.displayCanvas.getContext("2d");
+  ctx.clearRect(0, 0, mp.imgW, mp.imgH);
+  ctx.drawImage(mp.baseImg, 0, 0, mp.imgW, mp.imgH);
+
+  // Tint white pixels of maskCanvas in semi-transparent red/yellow
+  const mctx = mp.maskCanvas.getContext("2d");
+  const mData = mctx.getImageData(0, 0, mp.imgW, mp.imgH);
+  const overlay = ctx.createImageData(mp.imgW, mp.imgH);
+  const md = mData.data;
+  const od = overlay.data;
+  for (let i = 0; i < md.length; i += 4) {
+    if (md[i] > 127) {
+      od[i] = 250; od[i + 1] = 80; od[i + 2] = 60; od[i + 3] = 140;
+    }
+  }
+  const tmp = document.createElement("canvas");
+  tmp.width = mp.imgW; tmp.height = mp.imgH;
+  tmp.getContext("2d").putImageData(overlay, 0, 0);
+  ctx.drawImage(tmp, 0, 0);
+}
+
+function commitPaintedMask() {
+  const mp = state.maskPainter;
+  if (!mp.maskCanvas) return;
+  state.selectedBoxIds.clear();
+  const dataUrl = mp.maskCanvas.toDataURL("image/png");
+  state.mask = { name: "painted_mask.png", data_url: dataUrl, preview_url: dataUrl };
+  updateMaskStatus();
+  updateCliPreview();
+}
+
+function loadRunIntoControls(run) {
+  if (!run) return;
+  const p = run.params || {};
+  setMode(run.mode || "generate");
+  $("promptInput").value = p.prompt || "";
+  if (p.size) $("sizeSelect").value = p.size;
+  if (p.aspect_ratio !== undefined) $("aspectSelect").value = p.aspect_ratio || "";
+  if (p.background !== undefined && p.background !== null) $("backgroundSelect").value = p.background;
+  if (p.mime !== undefined && p.mime !== null) $("mimeSelect").value = p.mime;
+  if (p.thinking) $("thinkingSelect").value = p.thinking;
+  if (p.model) $("modelInput").value = p.model;
+  $("prevInput").value = p.prev || "";
+  $("clearPrevBtn").style.display = p.prev ? "" : "none";
+  $("cleanAlphaCheck").checked = !!p.clean_alpha;
+  if (p.count) $("countSelect").value = String(p.count);
+  if (p.kind) $("kindSelect").value = p.kind;
+  if (p.preserve_outside !== null && p.preserve_outside !== undefined) $("preserveOutsideCheck").checked = !!p.preserve_outside;
+  if (p.defringe_white !== null && p.defringe_white !== undefined) $("defringeWhiteCheck").checked = !!p.defringe_white;
+  if (p.edge_bleed_flatten !== null && p.edge_bleed_flatten !== undefined) $("edgeBleedCheck").checked = !!p.edge_bleed_flatten;
+  updateFxToggleLabel();
+
+  state.inputs = (run.inputs || []).map(inp => ({
+    name: inp.name,
+    existing_url: inp.url,
+    preview_url: inp.url,
+  }));
+  clearMask();
+  renderInputs();
+  updateCliPreview();
+  $("promptInput").focus();
+}
+
+function sendActiveOutputTo(targetMode) {
+  const out = activeOutput();
+  if (!out) return;
+  setMode(targetMode);
+  state.inputs = [{ name: out.name, existing_url: out.url, preview_url: out.url }];
+  clearMask();
+  renderInputs();
+  updateCliPreview();
+  if (targetMode === "edit") {
+    state.viewMode = "mask";
+    renderStage();
+  }
+}
+
+async function loadBilling() {
+  try {
+    const res = await fetch("/api/billing");
+    state.billing = await res.json();
+    renderBilling();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function formatMoney(usd) {
+  const b = state.billing || { currency: "USD", usd_to_eur: 0.92 };
+  const isEur = b.currency === "EUR";
+  const val = isEur ? (Number(usd || 0) * (b.usd_to_eur || 0.92)) : Number(usd || 0);
+  const sym = isEur ? "€" : "$";
+  if (val > 0 && val < 0.01) return `${sym}${val.toFixed(4)}`;
+  return `${sym}${val.toFixed(2)}`;
+}
+
+function renderBilling() {
+  const b = state.billing;
+  if (!b) return;
+  const pill = $("creditsPillText");
+  if (b.remaining_usd !== null && b.starting_credits_usd > 0) {
+    pill.innerHTML = `Rest: <span class="val">${formatMoney(b.remaining_usd)}</span> <span style="color:var(--muted);font-weight:400;">(−${formatMoney(b.spent_total_usd)})</span>`;
+  } else {
+    pill.innerHTML = `Verbrauch: <span class="val">${formatMoney(b.spent_total_usd)}</span> <span style="color:var(--muted);font-weight:400;">(Credits setzen)</span>`;
+  }
+
+  $("kpiRemaining").textContent = (b.remaining_usd !== null && b.starting_credits_usd > 0) ? formatMoney(b.remaining_usd) : "Nicht gesetzt";
+  $("kpiTotal").textContent = formatMoney(b.spent_total_usd);
+  $("kpiToday").textContent = formatMoney(b.spent_today_usd);
+  $("kpiCalls").textContent = `${b.total_calls} / ${(b.total_tokens || 0).toLocaleString("de-DE")}`;
+
+  $("billingStartInput").value = b.starting_credits_usd || "";
+  $("billingCurrencySelect").value = b.currency || "USD";
+  $("billingRateInput").value = b.usd_to_eur || 0.92;
+
+  const tbody = $("billingEventsBody");
+  if (!b.events?.length) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);">Noch keine API-Aufrufe erfasst</td></tr>`;
+  } else {
+    tbody.innerHTML = b.events.map(ev => `
+      <tr>
+        <td style="color:var(--muted);">${escapeHtml((ev.timestamp || "").replace("T", " "))}</td>
+        <td><strong>${escapeHtml(ev.mode)}</strong></td>
+        <td>${escapeHtml(ev.size || "-")}</td>
+        <td class="num">${(ev.total_tokens || 0).toLocaleString("de-DE")}</td>
+        <td class="num" style="color:var(--accent);">${formatMoney(ev.cost_usd)}</td>
+      </tr>
+    `).join("");
+  }
+}
+
+async function saveBillingSettings() {
+  const starting = Number($("billingStartInput").value || 0);
+  const currency = $("billingCurrencySelect").value;
+  const rate = Number($("billingRateInput").value || 0.92);
+  const res = await fetch("/api/billing", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ starting_credits_usd: starting, currency, usd_to_eur: rate }),
+  });
+  const data = await res.json();
+  if (data.ok) {
+    state.billing = data.billing;
+    renderBilling();
+    renderStage();
+    $("billingSaveBtn").textContent = "✓ Gespeichert";
+    setTimeout(() => { $("billingSaveBtn").textContent = "✓ Speichern"; }, 1200);
+  }
+}
+
+async function loadHistory() {
+  try {
+    const res = await fetch("/api/history");
+    const data = await res.json();
+    state.history = data.items || [];
+    renderHistory();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function renderHistory() {
+  const list = $("historyList");
+  if (!state.history.length) {
+    list.innerHTML = `<div style="color:var(--muted);font-size:12px;padding:12px;text-align:center;">Noch keine Durchläufe</div>`;
+    return;
+  }
+  list.innerHTML = "";
+  for (const item of state.history) {
+    const thumb = item.outputs?.[0]?.url || "";
+    const card = document.createElement("div");
+    card.className = "hist-card" + (state.currentRun?.id === item.id ? " active" : "");
+    const title = item.params?.prompt || item.params?.kind || `${item.outputs?.length || 0} Datei(en)`;
+    card.innerHTML = `
+      <img class="hist-thumb checkerboard" src="${thumb}" alt="" />
+      <div class="hist-meta">
+        <div class="hist-mode">
+          <span>${escapeHtml(item.mode)}</span>
+          <span style="color:var(--muted);font-weight:400;">${escapeHtml(item.params?.size || "")}</span>
+        </div>
+        <div class="hist-prompt" title="${escapeHtml(title)}">${escapeHtml(title)}</div>
+        <div class="hist-sub">${escapeHtml((item.timestamp || "").replace("T", " "))} • ${item.elapsed_sec}s</div>
+      </div>
+    `;
+    card.addEventListener("click", () => selectRun(item));
+    list.appendChild(card);
+  }
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+init();
+</script>
+</body>
+</html>
